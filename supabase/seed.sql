@@ -1,0 +1,2 @@
+-- RetailIQ SaaS Phase 1 Local Seed Data
+-- Keep baseline clean; test suites insert and clean up their own fixtures.

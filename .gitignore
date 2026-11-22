@@ -1,0 +1,60 @@
+# Python virtual environment
+.venv/
+env/
+venv/
+ENV/
+
+# Python bytecode and caches
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+
+# Environment variables and local configs
+.env
+.env.*
+!.env.example
+
+# Temporary data, cache and logs
+*.tmp
+*.temp
+temp/
+tmp/
+*.log
+data/temp/
+data/cache/
+data/raw/*.csv
+data/raw/*.parquet
+data/processed/*.csv
+data/processed/*.parquet
+!data/demo/
+!data/README.md
+
+# Generated model files and artifacts
+models/*.pkl
+models/*.joblib
+models/*.pt
+models/*.onnx
+models/*.h5
+models/*.bin
+*.checkpoint
+
+# Streamlit local state
+.streamlit/secrets.toml
+
+# Testing & Coverage
+.pytest_cache/
+.coverage
+htmlcov/
+
+# IDE & Editor files
+.vscode/
+.idea/
+*.sublime-project
+*.sublime-workspace
+
+# OS-generated files
+.DS_Store
+Thumbs.db
+desktop.ini
+

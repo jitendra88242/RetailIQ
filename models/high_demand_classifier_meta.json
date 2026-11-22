@@ -1,0 +1,9 @@
+{
+  "Model": "Random Forest Classifier",
+  "Accuracy": 0.8919,
+  "Precision": 0.8471,
+  "Recall": 0.7273,
+  "F1": 0.7826,
+  "ROC_AUC": 0.9585,
+  "High_Demand_Threshold_\u20ac": 8063.5
+}
