@@ -14,6 +14,7 @@ import {
   convertBetweenCurrencies,
   legacyEURToCanonicalINR,
 } from "@/lib/currency";
+import { sanitizeCSVCell } from "@/lib/security";
 
 // -----------------------------------------------------------------------------
 // TYPES & DATA STRUCTURES
@@ -262,16 +263,11 @@ function migrateStoredCustomProduct(item: any): SKUItem {
 }
 
 // -----------------------------------------------------------------------------
-// CSV EXPORT HELPERS (RFC 4180 COMPLIANT)
+// CSV EXPORT HELPERS (RFC 4180 COMPLIANT & FORMULA-INJECTION HARDENED)
 // -----------------------------------------------------------------------------
 
 function escapeCSV(val: any): string {
-  if (val === null || val === undefined) return "";
-  const str = String(val);
-  if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
+  return sanitizeCSVCell(val);
 }
 
 function triggerCSVDownload(csvContent: string, fileName: string) {

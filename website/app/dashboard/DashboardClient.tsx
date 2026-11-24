@@ -17,6 +17,9 @@ import {
 } from "@/lib/currency";
 import {
   DbProduct,
+  DbSale,
+  DbPurchaseOrder,
+  getBusinessSales,
   BusinessKPIs,
   createProductAction,
   updateProductAction,
@@ -26,7 +29,14 @@ import {
 import { MemberRole, BusinessSummary } from "@/lib/auth";
 import OverviewRedesign from "./components/OverviewRedesign";
 import DemandForecastRedesign from "./components/DemandForecastRedesign";
+import SalesManagementTab from "./components/SalesManagementTab";
+import ProductForecastView from "./components/ProductForecastView";
+import {
+  generateProductForecastPlans,
+  calculateForecastSummaryTotals,
+} from "@/lib/product-forecaster";
 import { ANIMATION_TIMINGS } from "@/lib/animation-constants";
+import { sanitizeCSVCell } from "@/lib/security";
 // -----------------------------------------------------------------------------
 // TYPES & DATA STRUCTURES
 // -----------------------------------------------------------------------------
@@ -34,6 +44,7 @@ import { ANIMATION_TIMINGS } from "@/lib/animation-constants";
 export type Currency = ActiveCurrency;
 type DashboardTab =
   | "overview"
+  | "sales"
   | "products"
   | "forecast"
   | "replenishment"
@@ -274,16 +285,11 @@ function migrateStoredCustomProduct(item: any): SKUItem {
 }
 
 // -----------------------------------------------------------------------------
-// CSV EXPORT HELPERS (RFC 4180 COMPLIANT)
+// CSV EXPORT HELPERS (RFC 4180 COMPLIANT & FORMULA-INJECTION HARDENED)
 // -----------------------------------------------------------------------------
 
 function escapeCSV(val: any): string {
-  if (val === null || val === undefined) return "";
-  const str = String(val);
-  if (str.includes(",") || str.includes('"') || str.includes("\n") || str.includes("\r")) {
-    return `"${str.replace(/"/g, '""')}"`;
-  }
-  return str;
+  return sanitizeCSVCell(val);
 }
 
 function triggerCSVDownload(csvContent: string, fileName: string) {
@@ -314,6 +320,8 @@ export interface DashboardClientProps {
   initialProducts: DbProduct[];
   initialKPIs: BusinessKPIs | null;
   isViewerFinancialRedacted: boolean;
+  initialSales: DbSale[];
+  initialPurchaseOrders?: DbPurchaseOrder[];
 }
 // -----------------------------------------------------------------------------
 // MAIN DASHBOARD COMPONENT
@@ -329,10 +337,15 @@ export default function DashboardClient({
   initialProducts,
   initialKPIs,
   isViewerFinancialRedacted,
+  initialSales = [],
+  initialPurchaseOrders = [],
 }: DashboardClientProps) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<DashboardTab>("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sales, setSales] = useState<DbSale[]>(initialSales || []);
+  const [purchaseOrders, setPurchaseOrders] = useState<DbPurchaseOrder[]>(initialPurchaseOrders || []);
+  const [forecastViewMode, setForecastViewMode] = useState<"products" | "benchmark">("products");
 
   const displayName = userName?.trim()
     ? userName.trim().split(/\s+/)[0]
@@ -384,6 +397,75 @@ export default function DashboardClient({
   const allProducts = useMemo(() => {
     return dbProducts.length > 0 ? dbProducts : INITIAL_DEMO_CATALOG;
   }, [dbProducts]);
+
+  // Product-Level 7-Day Forecasting & Replenishment Model
+  const activeProductsForForecast = useMemo(() => {
+    return allProducts.map((p) => ({
+      id: p.id,
+      sku: p.sku,
+      name: p.name,
+      category: p.category,
+      base_price_inr: p.basePriceINR,
+      cost_inr: p.costINR,
+      current_stock: p.currentStock,
+      reorder_level: p.reorderLevel,
+      lead_time_days: p.leadTimeDays,
+      velocity_14d: p.velocity14d,
+      safety_stock: p.safetyStock,
+    }));
+  }, [allProducts]);
+
+  const productForecastPlans = useMemo(() => {
+    return generateProductForecastPlans(activeProductsForForecast, sales, 7);
+  }, [activeProductsForForecast, sales]);
+
+  const forecastSummaryTotals = useMemo(() => {
+    return calculateForecastSummaryTotals(productForecastPlans);
+  }, [productForecastPlans]);
+
+  const handleSaleRecorded = (
+    newSale: DbSale,
+    deductStock: boolean,
+    quantity: number,
+    productId: string
+  ) => {
+    setSales((prev) => [newSale, ...prev]);
+    if (deductStock) {
+      setDbProducts((prev) =>
+        prev.map((p) =>
+          p.id === productId
+            ? { ...p, currentStock: Math.max(0, p.currentStock - quantity) }
+            : p
+        )
+      );
+    }
+  };
+
+  const handleSalesImported = async () => {
+    try {
+      const res = await getBusinessSales(business.id);
+      if (res.success && res.sales) {
+        setSales(res.sales);
+      }
+    } catch (e) {
+      console.error("Failed to re-fetch sales:", e);
+    }
+  };
+
+  const handleSaleDeleted = (saleId: string) => {
+    setSales((prev) => prev.filter((s) => s.id !== saleId));
+  };
+
+  const handleRefreshSales = async () => {
+    try {
+      const res = await getBusinessSales(business.id);
+      if (res.success && res.sales) {
+        setSales(res.sales);
+      }
+    } catch (e) {
+      console.error("Failed to re-fetch sales:", e);
+    }
+  };
 
   // Product Catalog Filtering & Sorting State
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
@@ -879,7 +961,6 @@ export default function DashboardClient({
   const [simLeadTime, setSimLeadTime] = useState<number>(7); // calendar days
   const [simStdDev, setSimStdDev] = useState<number>(40); // physical units
   const [simServiceLevel, setSimServiceLevel] = useState<0.9 | 0.95 | 0.99>(0.95);
-  const [showPOModal, setShowPOModal] = useState<boolean>(false);
 
   // Standard Z-scores for service levels
   const zScores = { 0.9: 1.28, 0.95: 1.645, 0.99: 2.33 };
@@ -977,6 +1058,7 @@ export default function DashboardClient({
 
             {[
               { id: "overview", label: "Overview & Executive", icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" },
+              { id: "sales", label: "Sales Transactions", icon: "M16 11V7a4 4 0 00-8 0v4M5 9h14l1 12H4L5 9z" },
               { id: "products", label: "Products Catalog", icon: "M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" },
               { id: "forecast", label: "Demand Forecast", icon: "M7 12l3-3 3 3 4-4M8 21l4-4 4 4M3 4h18M4 4h16v12a1 1 0 01-1 1H5a1 1 0 01-1-1V4z" },
               { id: "replenishment", label: "Replenishment & PO", icon: "M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z M13 16V6a1 1 0 00-1-1H4 M13 8h5l3 4v4h-8" },
@@ -1108,14 +1190,16 @@ export default function DashboardClient({
                 </span>
               </div>
               <h1 className="text-2xl font-extrabold text-white tracking-tight mt-0.5">
+                {activeTab === "sales" && "Sales & Point of Sale Transactions"}
                 {activeTab === "products" && "Product Catalog & SKU Management"}
-                {activeTab === "replenishment" && "Replenishment & Safety Stock"}
+                {activeTab === "replenishment" && "Replenishment & Purchase Orders"}
                 {activeTab === "inventory" && "Inventory Intelligence & Health"}
                 {activeTab === "analytics" && "Commercial Seasonality Analytics"}
                 {activeTab === "models" && "Audited ML Model Leaderboard"}
                 {activeTab === "settings" && "Platform Preferences & Governance"}
               </h1>
               <p className="text-xs text-[#94A3B8] mt-1">
+                {activeTab === "sales" && "Record direct POS sales transactions and import batch CSVs to calibrate real-time forecasting."}
                 {activeTab === "products" && "Manage physical products, configure unit buffers, and persist catalog records."}
                 {activeTab === "replenishment" && "Automated safety stock and reorder point calculations calibrated to prevent costly stockouts."}
                 {activeTab === "inventory" && "Warehouse on-hand quantities, category valuation, and replenishment risk segmentation."}
@@ -1171,6 +1255,25 @@ export default function DashboardClient({
             onExportSummary={handleExportDashboardSummary}
             historicalSalesTrend={HISTORICAL_SALES_TREND}
             cohortStores={COHORT_STORES}
+          />
+        )}
+
+        {/* ----------------------------------------------------------- */}
+        {/* TAB: SALES MANAGEMENT & POS TRANSACTIONS                    */}
+        {/* ----------------------------------------------------------- */}
+        {activeTab === "sales" && (
+          <SalesManagementTab
+            businessId={business.id}
+            role={role}
+            currency={currency}
+            formatMoney={formatMoney}
+            products={allProducts}
+            sales={sales}
+            onSaleRecorded={handleSaleRecorded}
+            onSalesImported={handleSalesImported}
+            onSaleDeleted={handleSaleDeleted}
+            onRefreshSales={handleRefreshSales}
+            isReadOnlyViewer={role === "viewer"}
           />
         )}
 
@@ -1711,24 +1814,72 @@ export default function DashboardClient({
         {/* TAB 3: DEMAND FORECAST (PREMIUM REDESIGN)                   */}
         {/* ----------------------------------------------------------- */}
         {activeTab === "forecast" && (
-          <DemandForecastRedesign
-            selectedStore={selectedForecastStore}
-            onSelectStore={(id) => setSelectedForecastStore(id)}
-            forecastHorizon={forecastHorizon}
-            onChangeHorizon={(h) => setForecastHorizon(h)}
-            historyWindow={historyWindow}
-            onChangeHistoryWindow={(hw) => setHistoryWindow(hw)}
-            showValidationActuals={showValidationActuals}
-            onToggleValidationActuals={(show) => setShowValidationActuals(show)}
-            onExportForecast={handleExportForecast}
-            forecastMetrics={forecastMetrics}
-            storeSeriesData={storeSeriesData}
-            activeStoreObj={activeStoreObj}
-            cohortStores={COHORT_STORES}
-            currency={currency}
-            setCurrency={setCurrency}
-            formatMoney={formatMoney}
-          />
+          <div className="space-y-6">
+            <div className="flex items-center justify-between p-2 rounded-xl bg-[#0B1021] border border-[#1E294B]">
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => setForecastViewMode("products")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    forecastViewMode === "products"
+                      ? "bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] text-white shadow-sm"
+                      : "text-[#94A3B8] hover:text-white"
+                  }`}
+                >
+                  SKU Demand Forecast & Replenishment
+                </button>
+                <button
+                  onClick={() => setForecastViewMode("benchmark")}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                    forecastViewMode === "benchmark"
+                      ? "bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] text-white shadow-sm"
+                      : "text-[#94A3B8] hover:text-white"
+                  }`}
+                >
+                  Audited Rossmann Benchmark (Store Cohort)
+                </button>
+              </div>
+
+              <div className="text-[11px] text-slate-500 pr-2">
+                {forecastViewMode === "products"
+                  ? "SKU-level 7-day demand calibrated by stored sales"
+                  : "Store-level 10-store ML benchmark (WAPE 8.84%)"}
+              </div>
+            </div>
+
+            {forecastViewMode === "products" ? (
+              <ProductForecastView
+                plans={productForecastPlans}
+                summaryTotals={forecastSummaryTotals}
+                currency={currency}
+                formatMoney={formatMoney}
+                businessId={business.id}
+                businessName={business.name}
+                role={role}
+                purchaseOrders={purchaseOrders}
+                onPurchaseOrdersChange={setPurchaseOrders}
+                onNavigateToSales={() => setActiveTab("sales")}
+              />
+            ) : (
+              <DemandForecastRedesign
+                selectedStore={selectedForecastStore}
+                onSelectStore={(id) => setSelectedForecastStore(id)}
+                forecastHorizon={forecastHorizon}
+                onChangeHorizon={(h) => setForecastHorizon(h)}
+                historyWindow={historyWindow}
+                onChangeHistoryWindow={(hw) => setHistoryWindow(hw)}
+                showValidationActuals={showValidationActuals}
+                onToggleValidationActuals={(show) => setShowValidationActuals(show)}
+                onExportForecast={handleExportForecast}
+                forecastMetrics={forecastMetrics}
+                storeSeriesData={storeSeriesData}
+                activeStoreObj={activeStoreObj}
+                cohortStores={COHORT_STORES}
+                currency={currency}
+                setCurrency={setCurrency}
+                formatMoney={formatMoney}
+              />
+            )}
+          </div>
         )}
 
         {/* ----------------------------------------------------------- */}
@@ -1846,122 +1997,19 @@ export default function DashboardClient({
               </div>
             </div>
 
-            {/* Critical Watchlist Table */}
-            <div
-              className="soft-rise-card glass-card rounded-2xl border border-[#1E294B] overflow-hidden"
-              style={{ animationDelay: `${1 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
-            >
-              <div className="px-5 py-4 border-b border-[#1E294B] flex items-center justify-between">
-                <div>
-                  <h2 className="text-sm font-bold text-white">Critical Replenishment Watchlist</h2>
-                  <p className="text-xs text-[#94A3B8]">SKUs where forecasted velocity approaches on-hand buffers.</p>
-                </div>
-                <button
-                  onClick={() => setShowPOModal(true)}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] hover:brightness-110 shadow-sm"
-                >
-                  Generate PO Draft
-                </button>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs text-[#94A3B8]">
-                  <thead className="bg-[#141D33]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#1E294B]">
-                    <tr>
-                      <th className="px-4 py-3">SKU</th>
-                      <th className="px-4 py-3">Product Name</th>
-                      <th className="px-4 py-3">Category</th>
-                      <th className="px-4 py-3">Current Stock</th>
-                      <th className="px-4 py-3">Reorder Point</th>
-                      <th className="px-4 py-3">Supplier</th>
-                      <th className="px-4 py-3">Buffer Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#1E294B]/60">
-                    {allProducts.slice(0, 8).map((item) => {
-                      const isLow = item.currentStock <= item.reorderLevel;
-                      return (
-                        <tr key={item.id} className="hover:bg-[#141D33]/40 transition-colors">
-                          <td className="px-4 py-3 font-mono font-bold text-[#A5B4FC]">{item.sku}</td>
-                          <td className="px-4 py-3 font-semibold text-white">{item.name}</td>
-                          <td className="px-4 py-3">{item.category}</td>
-                          <td className="px-4 py-3 font-bold text-white">{item.currentStock.toLocaleString()} units</td>
-                          <td className="px-4 py-3 font-bold text-[#A5B4FC]">{item.reorderLevel.toLocaleString()} units</td>
-                          <td className="px-4 py-3">{item.supplierName || "Default Supplier"}</td>
-                          <td className="px-4 py-3">
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                isLow
-                                  ? "bg-[#FBBF24]/15 text-[#FBBF24] border border-[#FBBF24]/30"
-                                  : "bg-[#5EEAD4]/15 text-[#5EEAD4] border border-[#5EEAD4]/30"
-                              }`}
-                            >
-                              {isLow ? "Reorder Soon" : "Buffer OK"}
-                            </span>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* PO Modal */}
-            {showPOModal && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-                <div className="bg-[#0B1021] border border-[#1E294B] rounded-2xl p-6 max-w-md w-full shadow-2xl">
-                  <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-base font-bold text-white">Purchase Order Recommendation Draft</h3>
-                    <button
-                      onClick={() => setShowPOModal(false)}
-                      className="text-[#94A3B8] hover:text-white text-lg font-bold"
-                    >
-                      ×
-                    </button>
-                  </div>
-                  <p className="text-xs text-[#94A3B8] mb-4">
-                    Automated replenishment purchase order for priority items approaching reorder buffers:
-                  </p>
-                  <div className="space-y-2 mb-6">
-                    <div className="p-3 rounded-lg bg-[#141D33] text-xs flex justify-between items-center">
-                      <div>
-                        <div className="font-bold text-white">APP-003: Classic Denim Jacket</div>
-                        <div className="text-[10px] text-[#64748B]">Lead time: 10 days</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-bold text-[#5EEAD4]">Qty: 120 units</div>
-                        <div className="text-[10px] text-[#94A3B8]">{formatMoney(120 * 4332)}</div>
-                      </div>
-                    </div>
-                    <div className="p-3 rounded-lg bg-[#141D33] text-xs flex justify-between items-center">
-                      <div>
-                        <div className="font-bold text-white">ELE-103: Ultra-Wide 4K Monitor</div>
-                        <div className="text-[10px] text-[#64748B]">Lead time: 14 days</div>
-                      </div>
-                      <div className="text-right">
-                        <div className="font-bold text-[#5EEAD4]">Qty: 50 units</div>
-                        <div className="text-[10px] text-[#94A3B8]">{formatMoney(50 * 19855)}</div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-end gap-3">
-                    <button
-                      onClick={() => setShowPOModal(false)}
-                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#141D33] text-[#94A3B8] hover:text-white"
-                    >
-                      Close
-                    </button>
-                    <button
-                      onClick={() => setShowPOModal(false)}
-                      className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6]"
-                    >
-                      Confirm PO Dispatch
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+            {/* Live Catalog Replenishment Recommendations & Purchase Order Engine */}
+            <ProductForecastView
+              plans={productForecastPlans}
+              summaryTotals={forecastSummaryTotals}
+              currency={currency}
+              formatMoney={formatMoney}
+              businessId={business.id}
+              businessName={business.name}
+              role={role}
+              purchaseOrders={purchaseOrders}
+              onPurchaseOrdersChange={setPurchaseOrders}
+              onNavigateToSales={() => setActiveTab("sales")}
+            />
           </div>
         )}
 

@@ -2,7 +2,12 @@ import { Suspense } from 'react'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
 import { getAuthenticatedUser, getUserBusinessContext } from '@/lib/auth'
-import { getBusinessProducts, getBusinessKPIs } from './actions'
+import {
+  getBusinessProducts,
+  getBusinessKPIs,
+  getBusinessSales,
+  getBusinessPurchaseOrders,
+} from './actions'
 import DashboardClient from './DashboardClient'
 
 interface PageProps {
@@ -32,6 +37,12 @@ async function DashboardData({
   // Fetch verified KPIs via RPC (fails gracefully with 42501 for Viewers)
   const kpisResult = await getBusinessKPIs(context.business.id)
 
+  // Fetch verified sales history from database view
+  const salesResult = await getBusinessSales(context.business.id)
+
+  // Fetch verified purchase orders from database
+  const poResult = await getBusinessPurchaseOrders(context.business.id)
+
   return (
     <DashboardClient
       userEmail={context.user.email || ''}
@@ -44,6 +55,8 @@ async function DashboardData({
       initialProducts={productsResult.products || []}
       initialKPIs={kpisResult.kpis}
       isViewerFinancialRedacted={kpisResult.isFinancialRedacted}
+      initialSales={salesResult.sales || []}
+      initialPurchaseOrders={poResult.purchaseOrders || []}
     />
   )
 }

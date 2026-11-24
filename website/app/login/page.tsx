@@ -4,6 +4,7 @@ import React, { useState, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { createClient } from '../../utils/supabase/client'
+import { isSafeInternalRedirect } from '../../lib/security'
 
 function LoginForm() {
   const router = useRouter()
@@ -49,8 +50,8 @@ function LoginForm() {
       }
 
       if (data?.user) {
-        // If an explicit non-dashboard redirect was specified (e.g. an invitation link), honor it
-        if (redirectPath && redirectPath !== '/dashboard') {
+        // If an explicit safe internal non-dashboard redirect was specified (e.g. an invitation link), honor it
+        if (redirectPath && isSafeInternalRedirect(redirectPath) && redirectPath !== '/dashboard') {
           router.push(redirectPath)
           router.refresh()
           return
@@ -72,12 +73,8 @@ function LoginForm() {
           return
         }
 
-        if (!memberships || memberships.length === 0) {
-          router.push('/onboarding')
-        } else {
-          router.push('/dashboard')
-        }
-        router.refresh()
+        const targetPath = (!memberships || memberships.length === 0) ? '/onboarding' : '/dashboard'
+        window.location.href = targetPath
       }
     } catch (err: any) {
       setErrorMsg(err.message || 'An unexpected error occurred.')

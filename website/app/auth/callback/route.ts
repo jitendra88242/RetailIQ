@@ -1,21 +1,7 @@
 import { createClient } from '../../../utils/supabase/server'
 import { NextResponse, type NextRequest } from 'next/server'
 import { cookies } from 'next/headers'
-
-function getCanonicalOrigin(request: NextRequest): string {
-  const host = request.headers.get('x-forwarded-host') || request.headers.get('host') || ''
-  const proto = request.headers.get('x-forwarded-proto') || 'http'
-  const isLocal =
-    host.includes('127.0.0.1') ||
-    host.includes('localhost') ||
-    !host ||
-    request.nextUrl.hostname === 'localhost' ||
-    request.nextUrl.hostname === '127.0.0.1'
-
-  // Enforce canonical origin http://127.0.0.1:3000 for local development so that
-  // cookies, PKCE verifiers, and redirects remain strictly on the same origin.
-  return isLocal ? 'http://127.0.0.1:3000' : `${proto}://${host}`
-}
+import { getTrustedCanonicalOrigin } from '../../../lib/security'
 
 export async function GET(request: NextRequest) {
   const requestUrl = new URL(request.url)
@@ -26,7 +12,7 @@ export async function GET(request: NextRequest) {
     next = '/reset-password'
   }
 
-  const origin = getCanonicalOrigin(request)
+  const origin = getTrustedCanonicalOrigin(request)
 
   if (code) {
     const supabase = await createClient()

@@ -1,5 +1,6 @@
 import { createClient } from '../../../utils/supabase/server'
 import { NextResponse, type NextRequest } from 'next/server'
+import { getTrustedCanonicalOrigin } from '../../../lib/security'
 
 export async function POST(request: NextRequest) {
   try {
@@ -10,7 +11,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Email is required' }, { status: 400 })
     }
 
-    const origin = new URL(request.url).origin.replace('//localhost:', '//127.0.0.1:')
+    const origin = getTrustedCanonicalOrigin(request)
     const supabase = await createClient()
     const { error } = await supabase.auth.resend({
       type: 'signup',
