@@ -58,3 +58,11 @@ htmlcov/
 Thumbs.db
 desktop.ini
 
+# Backups, database dumps and diagnostic audits
+local_schema_backup.sql
+retailiq_migration_audit.txt
+*.dump.sql
+*_backup.*
+*.backup.*
+*.bak
+
