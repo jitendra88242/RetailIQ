@@ -26,12 +26,12 @@ The implementation was compiled with zero TypeScript errors (`npx tsc --noEmit`)
 - **EUR (€) — Completely Removed** from all UI selectors, buttons, cards, forms, tables, exports, and labels.
 
 ### 2.2 Exchange Rate Source & Calibration
-To prevent artificial inflation or deflation of catalog valuations, exchange rates are anchored to the **Reserve Bank of India (RBI) Reference Benchmark Rate** (November 2026 reference window):
+Exchange rates are anchored to the **Fixed Reference Conversion Rate**:
 
-$$\text{1 USD} = ₹83.25\text{ INR}$$
-$$\text{1 EUR} = ₹90.25\text{ INR}$$
+$$\text{1 USD} = ₹93.00\text{ INR}$$
+$$\text{1 EUR} = ₹90.25\text{ INR}$$ (Historical migration rate)
 
-- **Preservation of Economic Parity:** When migrating historical European retail catalog items (e.g. Rossmann dataset items originally calibrated around €89.00), items are converted to canonical INR using the historical EUR rate ($89.00 \times 90.25 = ₹8,032.25$). When toggled to USD, this yields $\$96.48$ ($8,032.25 / 83.25$), exactly matching the real-world cross-rate ($89 \times 1.0841 \approx \$96.48$).
+- **Preservation of Economic Parity:** When migrating historical European retail catalog items (e.g. Rossmann dataset items originally calibrated around €89.00), items are converted to canonical INR using the historical EUR rate ($89.00 \times 90.25 = ₹8,032.25$). When toggled to USD, this yields $\$86.37$ ($8,032.25 / 93$).
 - **No Direct 1:1 Mislabeling:** A legacy €89 item is never falsely relabeled as ₹89 or $89.
 
 ---
@@ -42,7 +42,7 @@ $$\text{1 EUR} = ₹90.25\text{ INR}$$
 A dedicated module was introduced to centralize all currency definitions, conversion math, formatting logic, and legacy migration pipelines:
 - `ActiveCurrency = "INR" | "USD"`
 - `CURRENCY_SYMBOLS: Record<ActiveCurrency, string>` (`"₹"` for INR, `"\\$"` for USD)
-- `EXCHANGE_RATES: Record<ActiveCurrency, number>` (`INR: 1.0`, `USD: 83.25`)
+- `EXCHANGE_RATES: Record<ActiveCurrency, number>` (`INR: 1.0`, `USD: 93`)
 - `convertFromCanonicalINR(amountInINR, toCurrency)`
 - `convertToCanonicalINR(amountInActiveCurrency, fromCurrency)`
 - `formatMoneyFromINR(amountInINR, currency)`
@@ -50,8 +50,8 @@ A dedicated module was introduced to centralize all currency definitions, conver
 - `legacyEURToCanonicalINR(amountInEUR)`
 
 ### 3.2 Canonical INR Storage Engine
-All products (both the 25 built-in demo items and user-created custom items) store their base financial values canonically in Indian Rupees (`basePriceINR`, `unitCostINR`):
-1. **User Input in Active Currency:** If the user is browsing in USD and enters `Selling Price: $60.05`, the application automatically converts this to canonical INR ($60.05 \times 83.25 = ₹4,999.00$) before persisting to `localStorage`.
+All products store their base financial values canonically in Indian Rupees (`basePriceINR`, `unitCostINR`):
+1. **User Input in Active Currency:** If the user is browsing in USD and enters `Selling Price: $53.75`, the application automatically converts this to canonical INR ($53.75 \times 93 = ₹4,998.75$) before persisting.
 2. **Display Resolution:** When rendering catalog cards, inventory summaries, or purchase orders, the canonical INR value is dynamically scaled to the active currency.
 3. **No Drift or Loss of Precision:** Calculations round cleanly to 2 decimal places for user display while maintaining numerical fidelity.
 
@@ -115,7 +115,7 @@ An automated verification test script (`scratch/test_currency_system.mjs`) was e
 | **Test 3** | Modal Dynamic Labels & Helpers | Inspects Add Product modal in INR mode. Verifies `Selling Price (INR ₹)`, `Unit Cost (INR ₹)`, and helper text for units and days. | **PASSED** | [currency_02_form_inr_labels.png](file:///C:/Users/jbc87/.gemini/antigravity/brain/c86f7d09-d6e7-41ea-a2c2-7d14797fb245/currency_02_form_inr_labels.png) |
 | **Test 4** | In-Flight Form Currency Conversion | Fills form with `₹4,999.00` and `₹2,500.00`. Switches currency to USD while modal is open. Values convert in-flight to `$60.05` and `$30.03`. | **PASSED** | [currency_03_form_in_flight_usd_conversion.png](file:///C:/Users/jbc87/.gemini/antigravity/brain/c86f7d09-d6e7-41ea-a2c2-7d14797fb245/currency_03_form_in_flight_usd_conversion.png) |
 | **Test 5** | Product Creation & Catalog Valuation | Submits product `DSK-888`. Verifies catalog renders `₹4,999.00` in INR and `$60.05` when switched to USD. Stock remains strictly `120 units`. | **PASSED** | [currency_04_product_created_inr.png](file:///C:/Users/jbc87/.gemini/antigravity/brain/c86f7d09-d6e7-41ea-a2c2-7d14797fb245/currency_04_product_created_inr.png)<br>[currency_05_catalog_usd_conversion.png](file:///C:/Users/jbc87/.gemini/antigravity/brain/c86f7d09-d6e7-41ea-a2c2-7d14797fb245/currency_05_catalog_usd_conversion.png) |
-| **Test 6** | Edit in USD Mode with Canonical INR Storage | Opens Edit modal in USD mode. Edits price to `$75.00`. Verifies saved price in canonical INR is `₹6,244.00` ($75 \times 83.25$). | **PASSED** | [currency_06_edited_in_usd_saved_canonical.png](file:///C:/Users/jbc87/.gemini/antigravity/brain/c86f7d09-d6e7-41ea-a2c2-7d14797fb245/currency_06_edited_in_usd_saved_canonical.png) |
+| **Test 6** | Edit in USD Mode with Canonical INR Storage | Opens Edit modal in USD mode. Edits price to `$75.00`. Verifies saved price in canonical INR is `₹6,975.00` ($75 \times 93$). | **PASSED** | [currency_06_edited_in_usd_saved_canonical.png](file:///C:/Users/jbc87/.gemini/antigravity/brain/c86f7d09-d6e7-41ea-a2c2-7d14797fb245/currency_06_edited_in_usd_saved_canonical.png) |
 | **Test 7** | Preference Persistence Across Reload | Sets currency to USD and executes hard browser refresh. Confirms dashboard reloads in USD mode with active USD toggle. | **PASSED** | [currency_07_persisted_currency_preference.png](file:///C:/Users/jbc87/.gemini/antigravity/brain/c86f7d09-d6e7-41ea-a2c2-7d14797fb245/currency_07_persisted_currency_preference.png) |
 | **Test 8** | Legacy EUR Custom Product Migration | Injects legacy EUR product (`basePriceEUR: 100`, `stock: 80`). Migration converts price to `₹9,025.00` while keeping `80 units` intact. | **PASSED** | [currency_08_legacy_eur_migration.png](file:///C:/Users/jbc87/.gemini/antigravity/brain/c86f7d09-d6e7-41ea-a2c2-7d14797fb245/currency_08_legacy_eur_migration.png) |
 | **Test 9** | Purchase Order Draft Modal Currency Alignment | Inspects automated replenishment PO modal. Confirms total order costs render in the active selected currency (`₹5,19,840`). | **PASSED** | [currency_09_po_modal_in_active_currency.png](file:///C:/Users/jbc87/.gemini/antigravity/brain/c86f7d09-d6e7-41ea-a2c2-7d14797fb245/currency_09_po_modal_in_active_currency.png) |

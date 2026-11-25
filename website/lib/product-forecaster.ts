@@ -147,7 +147,10 @@ export function generateProductForecastPlans(
   const plans: ProductForecastPlan[] = products.map((prod) => {
     const prodSales = salesByProduct.get(prod.id) || []
     const unitPrice = Number(prod.base_price_inr) || 0
-    const unitCost = Number(prod.cost_inr) || Math.round(unitPrice * 0.5)
+    const unitCost =
+      prod.cost_inr !== null && prod.cost_inr !== undefined && !isNaN(Number(prod.cost_inr))
+        ? Number(prod.cost_inr)
+        : 0
     const currentStock = Number(prod.current_stock) || 0
     const leadTime = Math.max(1, Number(prod.lead_time_days) || 7)
 

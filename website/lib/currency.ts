@@ -6,13 +6,13 @@
  * - USD ($) — US Dollar
  *
  * Exchange Rate Benchmark:
- * Reference: Reserve Bank of India (RBI) Reference Rate (Nov 2026 Benchmark)
- * 1 USD = ₹83.25 INR
- * 1 INR = $0.012012 USD (1 / 83.25)
+ * Reference: Fixed Reference Conversion Rate (1 USD = ₹93)
+ * 1 USD = ₹93.00 INR
+ * 1 INR = $0.010753 USD (1 / 93)
  *
  * Legacy Reference (for migrating historical Rossmann EUR dataset & legacy custom products):
  * 1 EUR = ₹90.25 INR
- * (Note: 90.25 / 83.25 = 1.0841 USD/EUR, aligning with the historical 1.085 USD/EUR rate)
+ * (Historical conversion: 1 EUR = ₹90.25 INR; USD conversion: 1 USD = ₹93 INR)
  */
 
 export type ActiveCurrency = "INR" | "USD";
@@ -29,11 +29,11 @@ export const CURRENCY_NAMES: Record<ActiveCurrency, string> = {
 
 export const EXCHANGE_RATES = {
   CANONICAL_BASE: "INR" as const,
-  USD_TO_INR: 83.25,
-  INR_TO_USD: 1 / 83.25,
+  USD_TO_INR: 93,
+  INR_TO_USD: 1 / 93,
   EUR_TO_INR: 90.25, // Used strictly for legacy dataset migration
   REFERENCE_DATE: "Nov 2026",
-  REFERENCE_SOURCE: "Reserve Bank of India (RBI) Benchmark Rate (1 USD = ₹83.25)",
+  REFERENCE_SOURCE: "Fixed Reference Conversion Rate (1 USD = ₹93)",
 };
 
 /**
