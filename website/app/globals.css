@@ -1,15 +1,19 @@
 @import "tailwindcss";
 
 :root {
-  --background: #080D1B;
-  --foreground: #E8ECF6;
-  --card-bg: #141D33;
-  --card-border: #1E294B;
-  --accent-blue: #4F7CFF;
-  --accent-violet: #8B5CF6;
-  --accent-teal: #5EEAD4;
-  --accent-amber: #FBBF24;
+  --background: #0C0E12;
+  --foreground: #F1F5F9;
+  --card-bg: #14181D;
+  --card-border: #222933;
+  --card-hover: #191F26;
+  --accent-verdant: #10B981;
+  --accent-emerald-light: #34D399;
+  --accent-emerald-dark: #059669;
+  --accent-amber: #F59E0B;
+  --accent-rose: #EF4444;
+  --text-primary: #F1F5F9;
   --text-muted: #94A3B8;
+  --text-subtle: #64748B;
 }
 
 body {
@@ -19,12 +23,12 @@ body {
   overflow-x: hidden;
 }
 
-/* Glassmorphism Cards */
+/* Restrained Verdant Cards */
 .glass-card {
-  background: rgba(20, 29, 51, 0.7);
+  background: rgba(20, 24, 29, 0.85);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .glass-card-hover {
@@ -33,27 +37,27 @@ body {
 
 .glass-card-hover:hover {
   transform: translateY(-2px);
-  border-color: rgba(79, 124, 255, 0.35);
-  box-shadow: 0 12px 30px -10px rgba(79, 124, 255, 0.15);
+  border-color: rgba(16, 185, 129, 0.35);
+  box-shadow: 0 12px 24px -10px rgba(16, 185, 129, 0.12);
 }
 
-/* Gradients */
+/* Clean Editorial Text Gradient */
 .gradient-text {
-  color: #4F7CFF;
-  background: linear-gradient(135deg, #E8ECF6 0%, #A5B4FC 45%, #4F7CFF 100%);
+  color: #10B981;
+  background: linear-gradient(135deg, #FFFFFF 0%, #D1FAE5 45%, #10B981 100%);
   -webkit-background-clip: text;
   background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
 .gradient-accent {
-  background: linear-gradient(135deg, #4F7CFF 0%, #8B5CF6 100%);
+  background: linear-gradient(135deg, #10B981 0%, #059669 100%);
 }
 
 .gradient-glow {
   position: absolute;
   filter: blur(90px);
-  opacity: 0.15;
+  opacity: 0.12;
   pointer-events: none;
   z-index: 0;
 }
@@ -226,12 +230,12 @@ body {
   width: 8px;
 }
 ::-webkit-scrollbar-track {
-  background: #080D1B;
+  background: #0C0E12;
 }
 ::-webkit-scrollbar-thumb {
-  background: #1E294B;
+  background: #222933;
   border-radius: 4px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #4F7CFF;
+  background: #10B981;
 }

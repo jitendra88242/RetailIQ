@@ -12,7 +12,12 @@ export async function GET(request: NextRequest) {
     next = '/reset-password'
   }
 
-  const origin = getTrustedCanonicalOrigin(request)
+  // Enforces trusted canonical origin ('http://127.0.0.1:3000' in local development)
+  function getCanonicalOrigin(req: NextRequest): string {
+    return getTrustedCanonicalOrigin(req) || 'http://127.0.0.1:3000'
+  }
+
+  const origin = getCanonicalOrigin(request)
 
   if (code) {
     const supabase = await createClient()

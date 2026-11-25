@@ -59,4 +59,4 @@ This engineering phase addressed three critical areas across the RetailIQ Next.j
 | **Soft Rise Animation** | Modules 1 through 8 | **PASS** | Consistent `translateY(16px)` rise, 550ms duration, 60ms stagger across all major cards and sections. |
 | **Next.js Dev Issue Overlay** | Dev overlay error diagnostics | **PASS** | Root cause resolved: `export const dynamic = 'force-dynamic'` stops prerender failure on `Date.now()`. |
 | **Database & Schema Invariants** | Supabase schemas, tables, RLS | **PASS** | Zero schema or migration changes; all tenant isolation and RLS policies preserved. |
-| **Business Logic & Calculations** | Rossmann benchmarks, RBI exchange rates, ML formulas | **PASS** | All formulas (WAPE, ROP, Safety Stock, 1 USD = ₹83.25 INR) intact. |
+| **Business Logic & Calculations** | Rossmann benchmarks, fixed reference rates, ML formulas | **PASS** | All formulas (WAPE, ROP, Safety Stock, 1 USD = ₹93 INR) intact. |

@@ -23,7 +23,7 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className="dark scroll-smooth" data-scroll-behavior="smooth" suppressHydrationWarning>
-      <body className="min-h-screen bg-[#080D1B] text-[#E8ECF6] antialiased selection:bg-[#4F7CFF] selection:text-white" suppressHydrationWarning>
+      <body className="min-h-screen bg-[#0C0E12] text-[#E8ECF6] antialiased selection:bg-[#10B981] selection:text-white" suppressHydrationWarning>
         {children}
       </body>
     </html>

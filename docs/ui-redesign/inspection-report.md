@@ -26,7 +26,7 @@ RetailIQ is an enterprise retail forecasting and inventory SaaS application with
 | [`website/app/dashboard/DashboardClient.tsx`](file:///c:/Users/jbc87/OneDrive/Desktop/RetailIQ/website/app/dashboard/DashboardClient.tsx) | Primary Client Component (2,919 lines). Manages active tab state, currency selection, product catalog CRUD, demand forecast state, replenishment calculations, and renders all 8 platform modules. |
 | [`website/app/dashboard/actions.ts`](file:///c:/Users/jbc87/OneDrive/Desktop/RetailIQ/website/app/dashboard/actions.ts) | Server Actions for product querying, product CRUD, business KPI retrieval, and member preferred currency updates. |
 | [`website/app/dashboard/cohort_forecast_data.json`](file:///c:/Users/jbc87/OneDrive/Desktop/RetailIQ/website/app/dashboard/cohort_forecast_data.json) | Genuine pre-computed historical actuals and recursive multi-step forecasting trajectories for 10 Rossmann evaluation stores (Stores 2, 3, 11, 14, 15, 17, 18, 20, 21, 24). |
-| [`website/lib/currency.ts`](file:///c:/Users/jbc87/OneDrive/Desktop/RetailIQ/website/lib/currency.ts) | Canonical INR currency architecture. Handles conversions between INR and USD using the RBI benchmark (1 USD = ₹83.25 INR), currency formatting, and legacy EUR conversion. |
+| [`website/lib/currency.ts`](file:///c:/Users/jbc87/OneDrive/Desktop/RetailIQ/website/lib/currency.ts) | Canonical INR currency architecture. Handles conversions between INR and USD using the fixed reference rate (1 USD = ₹93 INR), currency formatting, and legacy EUR conversion. |
 | [`website/app/globals.css`](file:///c:/Users/jbc87/OneDrive/Desktop/RetailIQ/website/app/globals.css) | Global theme tokens, typography, custom scrollbars, and keyframe entrance animations. |
 
 ---
@@ -94,7 +94,7 @@ In [`DashboardClient.tsx`](file:///c:/Users/jbc87/OneDrive/Desktop/RetailIQ/webs
 - Handled authoritatively by [`website/lib/currency.ts`](file:///c:/Users/jbc87/OneDrive/Desktop/RetailIQ/website/lib/currency.ts).
 - Canonical base: **INR (₹)**.
 - Display currencies: **INR (₹)** and **USD ($)**.
-- Benchmark: 1 USD = ₹83.25 INR (Reserve Bank of India reference rate).
+- Benchmark: 1 USD = ₹93 INR (Fixed reference conversion rate).
 - Global formatter: `formatMoney(valINR, decimals)` dynamically computes values for display without altering canonical database numbers.
 - Both redesigned pages must strictly continue using `formatMoney()` or `convertFromCanonicalINR()` to guarantee 100% financial consistency.
 

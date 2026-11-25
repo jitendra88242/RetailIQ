@@ -564,7 +564,7 @@ export default function SalesManagementTab({
         <div>
           <h2 className="text-xl font-bold text-white tracking-tight flex items-center gap-2.5">
             <span>Sales & Transaction Management</span>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#5EEAD4]/10 text-[#5EEAD4] border border-[#5EEAD4]/20">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/20">
               Live Database
             </span>
           </h2>
@@ -593,9 +593,9 @@ export default function SalesManagementTab({
                   setImportSummary(null)
                   setIsImportModalOpen(true)
                 }}
-                className="px-3.5 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-slate-200 border border-white/10 text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-[#101418] hover:bg-[#1E293B] text-slate-200 border border-[#222933] text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer"
               >
-                <svg className="w-4 h-4 text-[#5EEAD4]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <svg className="w-4 h-4 text-[#34D399]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
                 </svg>
                 <span>Import CSV</span>
@@ -620,7 +620,7 @@ export default function SalesManagementTab({
           <button
             onClick={handleExportCSV}
             disabled={sales.length === 0}
-            className="px-3 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-slate-300 border border-white/10 text-xs font-medium flex items-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-[#101418] hover:bg-[#1E293B] text-slate-300 border border-[#222933] text-xs font-medium flex items-center gap-1.5 transition-all disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
           >
             <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
@@ -704,7 +704,7 @@ export default function SalesManagementTab({
             placeholder="Search by product name, SKU, or receipt notes..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-9 pr-4 py-2 bg-[#0F172A] border border-white/10 rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#5EEAD4]/50"
+            className="w-full pl-9 pr-4 py-2 bg-[#101418] border border-[#222933] rounded-xl text-xs text-white placeholder-slate-500 focus:outline-none focus:border-[#34D399]/50"
           />
         </div>
 
@@ -713,7 +713,7 @@ export default function SalesManagementTab({
           <select
             value={selectedProductId}
             onChange={(e) => setSelectedProductId(e.target.value)}
-            className="bg-[#0F172A] border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-[#5EEAD4]/50 cursor-pointer"
+            className="bg-[#101418] border border-[#222933] rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-[#34D399]/50 cursor-pointer"
           >
             <option value="All">All Products ({products.length})</option>
             {products.map((p) => (
@@ -727,7 +727,7 @@ export default function SalesManagementTab({
           <select
             value={selectedChannel}
             onChange={(e) => setSelectedChannel(e.target.value)}
-            className="bg-[#0F172A] border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-[#5EEAD4]/50 cursor-pointer"
+            className="bg-[#101418] border border-[#222933] rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-[#34D399]/50 cursor-pointer"
           >
             <option value="All">All Channels</option>
             <option value="In-Store">In-Store</option>
@@ -740,7 +740,7 @@ export default function SalesManagementTab({
           <select
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value as any)}
-            className="bg-[#0F172A] border border-white/10 rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-[#5EEAD4]/50 cursor-pointer"
+            className="bg-[#101418] border border-[#222933] rounded-xl px-3 py-2 text-xs text-slate-300 focus:outline-none focus:border-[#34D399]/50 cursor-pointer"
           >
             <option value="all">All Dates</option>
             <option value="7d">Last 7 Days</option>
@@ -754,7 +754,7 @@ export default function SalesManagementTab({
       <div className="rounded-2xl bg-[#0B1120] border border-white/5 overflow-hidden shadow-sm">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs">
-            <thead className="bg-[#0F172A] text-slate-400 font-semibold border-b border-white/5 uppercase tracking-wider text-[10px]">
+            <thead className="bg-[#101418] text-slate-400 font-semibold border-b border-white/5 uppercase tracking-wider text-[10px]">
               <tr>
                 <th className="py-3 px-4">Date</th>
                 <th className="py-3 px-4">Product / SKU</th>
@@ -867,7 +867,7 @@ export default function SalesManagementTab({
             </tbody>
           </table>
         </div>
-        <div className="p-3 bg-[#0F172A] border-t border-white/5 text-[11px] text-slate-500 flex items-center justify-between">
+        <div className="p-3 bg-[#101418] border-t border-white/5 text-[11px] text-slate-500 flex items-center justify-between">
           <span>Showing {filteredSales.length} of {sales.length} transactions</span>
           <span>Target storage: canonical INR (₹)</span>
         </div>
@@ -876,7 +876,7 @@ export default function SalesManagementTab({
       {/* RECORD SALE MODAL */}
       {isRecordModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-[#0B1120] border border-white/10 rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
+          <div className="bg-[#0B1120] border border-[#222933] rounded-2xl w-full max-w-md overflow-hidden shadow-2xl">
             <div className="p-5 border-b border-white/5 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-white">Record Point-of-Sale Transaction</h3>
@@ -899,7 +899,7 @@ export default function SalesManagementTab({
                 <select
                   value={formProductId}
                   onChange={handleProductSelectChange}
-                  className="w-full bg-[#0F172A] border border-white/10 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#5EEAD4]/50 cursor-pointer"
+                  className="w-full bg-[#101418] border border-[#222933] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#34D399]/50 cursor-pointer"
                   required
                 >
                   {products.map((p) => (
@@ -927,7 +927,7 @@ export default function SalesManagementTab({
                     value={formDate}
                     onChange={(e) => setFormDate(e.target.value)}
                     max={new Date().toISOString().split('T')[0]}
-                    className="w-full bg-[#0F172A] border border-white/10 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#5EEAD4]/50"
+                    className="w-full bg-[#101418] border border-[#222933] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#34D399]/50"
                     required
                   />
                 </div>
@@ -941,7 +941,7 @@ export default function SalesManagementTab({
                     step="1"
                     value={formQuantity}
                     onChange={(e) => setFormQuantity(Math.max(1, parseInt(e.target.value, 10) || 1))}
-                    className="w-full bg-[#0F172A] border border-white/10 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#5EEAD4]/50 font-semibold"
+                    className="w-full bg-[#101418] border border-[#222933] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#34D399]/50 font-semibold"
                     required
                   />
                 </div>
@@ -960,7 +960,7 @@ export default function SalesManagementTab({
                     value={formUnitPrice}
                     onChange={(e) => setFormUnitPrice(e.target.value)}
                     placeholder={effectiveFormUnitPrice}
-                    className="w-full bg-[#0F172A] border border-white/10 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#5EEAD4]/50 font-mono"
+                    className="w-full bg-[#101418] border border-[#222933] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#34D399]/50 font-mono"
                   />
                 </div>
                 <div>
@@ -968,7 +968,7 @@ export default function SalesManagementTab({
                   <select
                     value={formChannel}
                     onChange={(e) => setFormChannel(e.target.value as any)}
-                    className="w-full bg-[#0F172A] border border-white/10 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#5EEAD4]/50 cursor-pointer"
+                    className="w-full bg-[#101418] border border-[#222933] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#34D399]/50 cursor-pointer"
                   >
                     <option value="In-Store">In-Store</option>
                     <option value="Online">Online</option>
@@ -986,7 +986,7 @@ export default function SalesManagementTab({
                   value={formNotes}
                   onChange={(e) => setFormNotes(e.target.value)}
                   placeholder="e.g., Register #1 POS order or invoice number"
-                  className="w-full bg-[#0F172A] border border-white/10 rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#5EEAD4]/50"
+                  className="w-full bg-[#101418] border border-[#222933] rounded-xl px-3 py-2 text-white text-xs focus:outline-none focus:border-[#34D399]/50"
                 />
               </div>
 
@@ -1007,7 +1007,7 @@ export default function SalesManagementTab({
               </div>
 
               {/* Total Calculation Preview */}
-              <div className="p-3 rounded-xl bg-[#0F172A] border border-white/5 flex items-center justify-between text-xs">
+              <div className="p-3 rounded-xl bg-[#101418] border border-white/5 flex items-center justify-between text-xs">
                 <span className="text-slate-400">Total Transaction Amount:</span>
                 <span className="text-base font-bold text-emerald-400">
                   {CURRENCY_SYMBOLS[currency]}
@@ -1025,7 +1025,7 @@ export default function SalesManagementTab({
                 <button
                   type="button"
                   onClick={() => setIsRecordModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-slate-300 border border-white/10 text-xs font-medium cursor-pointer"
+                  className="px-4 py-2 rounded-xl bg-[#101418] hover:bg-[#1E293B] text-slate-300 border border-[#222933] text-xs font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -1048,7 +1048,7 @@ export default function SalesManagementTab({
       {/* CSV IMPORT MODAL */}
       {isImportModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-          <div className="bg-[#0B1120] border border-white/10 rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+          <div className="bg-[#0B1120] border border-[#222933] rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
             <div className="p-5 border-b border-white/5 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-white">Import Historical Sales from CSV</h3>
@@ -1064,16 +1064,16 @@ export default function SalesManagementTab({
 
             <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
               {/* Instructions & Template Download */}
-              <div className="p-3.5 rounded-xl bg-[#0F172A] border border-white/5 flex items-center justify-between">
+              <div className="p-3.5 rounded-xl bg-[#101418] border border-white/5 flex items-center justify-between">
                 <div>
                   <span className="text-slate-300 font-semibold block">Expected CSV Columns:</span>
-                  <code className="text-[11px] text-[#5EEAD4] font-mono mt-0.5 block">
+                  <code className="text-[11px] text-[#34D399] font-mono mt-0.5 block">
                     sku, date, quantity, unit_price, channel, notes
                   </code>
                 </div>
                 <button
                   onClick={handleDownloadTemplate}
-                  className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-white/10 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-[#222933] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
@@ -1085,7 +1085,7 @@ export default function SalesManagementTab({
               {/* File Upload Zone */}
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-white/10 hover:border-[#5EEAD4]/50 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-white/[0.01] hover:bg-white/[0.02]"
+                className="border-2 border-dashed border-[#222933] hover:border-[#34D399]/50 rounded-2xl p-6 text-center cursor-pointer transition-colors bg-white/[0.01] hover:bg-white/[0.02]"
               >
                 <input
                   type="file"
@@ -1101,7 +1101,7 @@ export default function SalesManagementTab({
                 </div>
                 <div className="text-white font-medium text-xs">
                   {csvFileName ? (
-                    <span className="text-[#5EEAD4] font-mono">{csvFileName}</span>
+                    <span className="text-[#34D399] font-mono">{csvFileName}</span>
                   ) : (
                     'Click to select or drag and drop your CSV sales file'
                   )}
@@ -1143,7 +1143,7 @@ export default function SalesManagementTab({
                     </span>
                   </div>
 
-                  <div className="max-h-48 overflow-y-auto border border-white/5 rounded-xl bg-[#0F172A]">
+                  <div className="max-h-48 overflow-y-auto border border-white/5 rounded-xl bg-[#101418]">
                     <table className="w-full text-left text-[11px]">
                       <thead className="bg-[#1E293B] text-slate-400 sticky top-0 uppercase text-[9px] font-semibold">
                         <tr>
@@ -1220,11 +1220,11 @@ export default function SalesManagementTab({
               )}
             </div>
 
-            <div className="p-5 border-t border-white/5 flex items-center justify-between bg-[#0F172A]/50">
+            <div className="p-5 border-t border-white/5 flex items-center justify-between bg-[#101418]/50">
               <button
                 type="button"
                 onClick={() => setIsImportModalOpen(false)}
-                className="px-4 py-2 rounded-xl bg-[#0F172A] hover:bg-[#1E293B] text-slate-300 border border-white/10 text-xs font-medium cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-[#101418] hover:bg-[#1E293B] text-slate-300 border border-[#222933] text-xs font-medium cursor-pointer"
               >
                 Close
               </button>
@@ -1233,10 +1233,10 @@ export default function SalesManagementTab({
                 type="button"
                 onClick={handleExecuteImport}
                 disabled={isImporting || parsedRows.filter((r) => r.isValid).length === 0}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#5EEAD4] to-[#2DD4BF] hover:from-[#2DD4BF] hover:to-[#14B8A6] text-[#080D1B] text-xs font-bold shadow-lg shadow-teal-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#34D399] to-[#059669] hover:from-[#059669] hover:to-[#14B8A6] text-[#0C0E12] text-xs font-bold shadow-lg shadow-teal-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {isImporting && (
-                  <span className="w-3.5 h-3.5 border-2 border-[#080D1B] border-t-transparent rounded-full animate-spin" />
+                  <span className="w-3.5 h-3.5 border-2 border-[#0C0E12] border-t-transparent rounded-full animate-spin" />
                 )}
                 <span>
                   {isImporting

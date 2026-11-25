@@ -63,7 +63,7 @@ export default function OnboardingForm({ userEmail }: Props) {
   return (
     <div className="space-y-5">
       {/* Active User Session & POST-only Logout Bar */}
-      <div className="p-3.5 rounded-xl bg-[#141D33]/60 border border-white/[0.06] flex items-center justify-between gap-3">
+      <div className="p-3.5 rounded-xl bg-[#101418] border border-[#222933] flex items-center justify-between gap-3">
         <div className="min-w-0">
           <span className="text-[10px] uppercase font-semibold text-[#64748B] tracking-wider block mb-0.5">
             Active Account
@@ -71,7 +71,7 @@ export default function OnboardingForm({ userEmail }: Props) {
           <div className="text-white font-medium truncate text-xs" title={userEmail}>
             {userEmail}
           </div>
-          <span className="text-[11px] text-[#5EEAD4] font-medium block mt-0.5">
+          <span className="text-[11px] text-[#34D399] font-medium block mt-0.5">
             Role: Owner (Pending Setup)
           </span>
         </div>
@@ -108,13 +108,13 @@ export default function OnboardingForm({ userEmail }: Props) {
             value={name}
             onChange={handleNameChange}
             placeholder="e.g. Nexus Retail Group"
-            className="w-full px-3.5 py-2.5 rounded-xl bg-[#1A2234] border border-white/[0.08] text-white text-sm placeholder-[#64748B] focus:outline-none focus:border-[#4F7CFF] transition-all"
+            className="w-full px-3.5 py-2.5 rounded-xl bg-[#101418] border border-[#222933] text-white text-sm placeholder-[#64748B] focus:outline-none focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981] transition-all"
           />
         </div>
 
         <div>
           <label className="block text-xs font-medium text-[#94A3B8] mb-1.5">Tenant URL Slug</label>
-          <div className="flex items-center rounded-xl bg-[#1A2234] border border-white/[0.08] overflow-hidden focus-within:border-[#4F7CFF] transition-all">
+          <div className="flex items-center rounded-xl bg-[#101418] border border-[#222933] overflow-hidden focus-within:border-[#10B981] transition-all">
             <span className="px-3 text-xs text-[#64748B] select-none font-mono">app.retailiq.ai/</span>
             <input
               type="text"
@@ -134,7 +134,7 @@ export default function OnboardingForm({ userEmail }: Props) {
             <select
               value={currency}
               onChange={(e) => setCurrency(e.target.value as 'INR' | 'USD')}
-              className="w-full px-3 py-2.5 rounded-xl bg-[#1A2234] border border-white/[0.08] text-white text-xs focus:outline-none focus:border-[#4F7CFF]"
+              className="w-full px-3 py-2.5 rounded-xl bg-[#101418] border border-[#222933] text-white text-xs focus:outline-none focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981]"
             >
               <option value="INR">INR (₹) — Indian Rupee (Default)</option>
               <option value="USD">USD ($) — US Dollar</option>
@@ -146,7 +146,7 @@ export default function OnboardingForm({ userEmail }: Props) {
             <select
               value={timezone}
               onChange={(e) => setTimezone(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl bg-[#1A2234] border border-white/[0.08] text-white text-xs focus:outline-none focus:border-[#4F7CFF]"
+              className="w-full px-3 py-2.5 rounded-xl bg-[#101418] border border-[#222933] text-white text-xs focus:outline-none focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981]"
             >
               <option value="Asia/Kolkata (IST +05:30)">Asia/Kolkata (IST +05:30)</option>
               <option value="UTC (GMT +00:00)">UTC (GMT +00:00)</option>
@@ -163,7 +163,7 @@ export default function OnboardingForm({ userEmail }: Props) {
             type="submit"
             onClick={handleSubmit}
             disabled={loading}
-            className="w-full py-3 px-4 rounded-xl font-semibold text-xs text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] hover:brightness-110 shadow-lg shadow-[#4F7CFF]/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full py-3 px-4 rounded-xl font-semibold text-xs text-white bg-[#10B981] hover:bg-[#059669] shadow-md shadow-[#10B981]/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {loading ? (
               <span className="inline-block w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />

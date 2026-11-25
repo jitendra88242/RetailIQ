@@ -25,6 +25,7 @@ import {
   updateProductAction,
   deleteProductAction,
   updatePreferredCurrencyAction,
+  importProductsCSVAction,
 } from "./actions";
 import { MemberRole, BusinessSummary } from "@/lib/auth";
 import OverviewRedesign from "./components/OverviewRedesign";
@@ -36,7 +37,7 @@ import {
   calculateForecastSummaryTotals,
 } from "@/lib/product-forecaster";
 import { ANIMATION_TIMINGS } from "@/lib/animation-constants";
-import { sanitizeCSVCell } from "@/lib/security";
+import { sanitizeCSVCell, parseCSVText, parseCSVLine } from "@/lib/security";
 // -----------------------------------------------------------------------------
 // TYPES & DATA STRUCTURES
 // -----------------------------------------------------------------------------
@@ -393,10 +394,114 @@ export default function DashboardClient({
   const [isSavingProduct, setIsSavingProduct] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
-  // If business has database products, use them. Otherwise show initial illustrative catalog.
+  // Return verified database products for this tenant (no fallback to mock demo products in production)
   const allProducts = useMemo(() => {
-    return dbProducts.length > 0 ? dbProducts : INITIAL_DEMO_CATALOG;
+    return dbProducts;
   }, [dbProducts]);
+
+  // Product CSV Import State & Handlers
+  const [isProductCSVModalOpen, setIsProductCSVModalOpen] = useState(false);
+  const [isImportingProducts, setIsImportingProducts] = useState(false);
+  const [productCSVError, setProductCSVError] = useState<string | null>(null);
+  const [productCSVSuccess, setProductCSVSuccess] = useState<string | null>(null);
+  const [productCSVFile, setProductCSVFile] = useState<File | null>(null);
+
+  const handleDownloadSampleProductCSV = () => {
+    const csvContent =
+      "sku,name,category,selling_price,cost_price,current_stock,reorder_level,lead_time_days,supplier_name\n" +
+      "PRD-001,Classic Oxford Shirt,Apparel,2499,1200,80,25,7,Apex Garments\n" +
+      "PRD-002,Slim Fit Denim,Apparel,3499,1700,60,20,10,Apex Garments\n" +
+      "PRD-003,Wireless ANC Headphones,Electronics,7999,4200,45,15,14,TechNova Global\n";
+    triggerCSVDownload(csvContent, "retailiq_products_template.csv");
+  };
+
+  const handleImportProductCSV = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!productCSVFile) {
+      setProductCSVError("Please select a valid CSV file.");
+      return;
+    }
+    try {
+      setIsImportingProducts(true);
+      setProductCSVError(null);
+      setProductCSVSuccess(null);
+      const text = await productCSVFile.text();
+      const lines = parseCSVText(text);
+      if (lines.length < 2) {
+        setProductCSVError("CSV file must contain a header row and at least one data row.");
+        return;
+      }
+      const header = lines[0].map((h) => h.trim().toLowerCase());
+      const skuIdx = header.findIndex((h) => h.includes("sku"));
+      const nameIdx = header.findIndex((h) => h.includes("name") || h.includes("title"));
+      const catIdx = header.findIndex((h) => h.includes("cat"));
+      const priceIdx = header.findIndex((h) => h.includes("price") || h.includes("selling"));
+      const costIdx = header.findIndex((h) => h.includes("cost"));
+      const stockIdx = header.findIndex((h) => h.includes("stock") || h.includes("qty"));
+      const reorderIdx = header.findIndex((h) => h.includes("reorder"));
+      const leadIdx = header.findIndex((h) => h.includes("lead"));
+      const supplierIdx = header.findIndex((h) => h.includes("supplier"));
+
+      if (skuIdx === -1 || nameIdx === -1) {
+        setProductCSVError("CSV must include 'sku' and 'name' columns in the header.");
+        return;
+      }
+
+      const rowsToImport = [];
+      for (let i = 1; i < lines.length; i++) {
+        const row = lines[i];
+        if (row.length === 1 && !row[0].trim()) continue;
+        const sku = row[skuIdx]?.trim();
+        const name = row[nameIdx]?.trim();
+        if (!sku || !name) continue;
+
+        const rawPrice = priceIdx !== -1 ? parseFloat(row[priceIdx]) || 0 : 0;
+        const rawCost = costIdx !== -1 ? parseFloat(row[costIdx]) || 0 : 0;
+        const rawStock = stockIdx !== -1 ? parseInt(row[stockIdx], 10) || 0 : 0;
+        const rawReorder = reorderIdx !== -1 ? parseInt(row[reorderIdx], 10) || 0 : 0;
+        const rawLead = leadIdx !== -1 ? parseInt(row[leadIdx], 10) || 7 : 7;
+        const category = catIdx !== -1 ? row[catIdx]?.trim() || "General" : "General";
+        const supplierName = supplierIdx !== -1 ? row[supplierIdx]?.trim() || undefined : undefined;
+
+        const basePriceINR = currency === "USD" ? convertToCanonicalINR(rawPrice, "USD") : rawPrice;
+        const costINR = currency === "USD" ? convertToCanonicalINR(rawCost, "USD") : rawCost;
+
+        rowsToImport.push({
+          sku,
+          name,
+          category,
+          base_price_inr: basePriceINR,
+          cost_inr: costINR,
+          current_stock: rawStock,
+          reorder_level: rawReorder,
+          lead_time_days: rawLead,
+          supplier_name: supplierName,
+        });
+      }
+
+      if (rowsToImport.length === 0) {
+        setProductCSVError("No valid product rows parsed from CSV.");
+        return;
+      }
+
+      const result = await importProductsCSVAction(business.id, rowsToImport);
+      if (result.success) {
+        setProductCSVSuccess(`Successfully imported ${result.importedCount} products.`);
+        setProductCSVFile(null);
+        setTimeout(() => {
+          setIsProductCSVModalOpen(false);
+          setProductCSVSuccess(null);
+          router.refresh();
+        }, 1500);
+      } else {
+        setProductCSVError(result.errors.join("; ") || "Failed to import products.");
+      }
+    } catch (err: any) {
+      setProductCSVError(err.message || "Failed to parse and import CSV.");
+    } finally {
+      setIsImportingProducts(false);
+    }
+  };
 
   // Product-Level 7-Day Forecasting & Replenishment Model
   const activeProductsForForecast = useMemo(() => {
@@ -972,20 +1077,20 @@ export default function DashboardClient({
   const recommendedPO = Math.round(simDemand * 14); // units
 
   return (
-    <div className="min-h-screen bg-[#080D1B] text-[#F8FAFC] flex flex-col antialiased selection:bg-[#4F7CFF] selection:text-white">
+    <div className="min-h-screen bg-[#0C0E12] text-[#F8FAFC] flex flex-col antialiased selection:bg-[#10B981] selection:text-white">
       <div className="flex-1 flex flex-col md:flex-row">
       {/* ------------------------------------------------------------- */}
       {/* SIDEBAR NAVIGATION */}
       {/* ------------------------------------------------------------- */}
-      <aside className="w-full md:w-64 bg-[#0B1021] border-r border-[#1E294B] flex flex-col shrink-0 md:h-screen md:sticky md:top-0 z-30">
-        <div className="p-5 border-b border-[#1E294B] flex items-center justify-between">
+      <aside className="w-full md:w-64 bg-[#101418] border-r border-[#222933] flex flex-col shrink-0 md:h-screen md:sticky md:top-0 z-30">
+        <div className="p-5 border-b border-[#222933] flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#4F7CFF] to-[#8B5CF6] flex items-center justify-center font-black text-white text-base shadow-lg shadow-[#4F7CFF]/20 group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#10B981] to-[#059669] flex items-center justify-center font-black text-white text-base shadow-lg shadow-[#10B981]/20 group-hover:scale-105 transition-transform">
               R
             </div>
             <div>
               <span className="font-extrabold text-base tracking-tight text-white block leading-none">
-                Retail<span className="text-[#5EEAD4]">IQ</span>
+                Retail<span className="text-[#34D399]">IQ</span>
               </span>
               <span className="text-[10px] text-[#64748B] font-medium tracking-wide">
                 Enterprise Autonomous
@@ -995,7 +1100,7 @@ export default function DashboardClient({
 
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 rounded-lg bg-[#141D33] text-[#94A3B8] hover:text-white"
+            className="md:hidden p-2 rounded-lg bg-[#14181D] text-[#94A3B8] hover:text-white"
             aria-label="Toggle Navigation Menu"
           >
             <svg className="w-5 h-5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
@@ -1010,7 +1115,7 @@ export default function DashboardClient({
           <div className="grid grid-cols-2 gap-2">
             <Link
               href="/"
-              className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#94A3B8] hover:text-white bg-[#141D33]/40 hover:bg-[#141D33] border border-[#1E294B] transition-all"
+              className="flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold text-[#94A3B8] hover:text-white bg-[#14181D]/40 hover:bg-[#14181D] border border-[#222933] transition-all"
             >
               Marketing
             </Link>
@@ -1023,12 +1128,12 @@ export default function DashboardClient({
           </div>
 
           {/* Global Currency Selector (INR & USD Supported) */}
-          <div className="mb-6 p-3 rounded-xl bg-[#141D33]/60 border border-[#1E294B]">
+          <div className="mb-6 p-3 rounded-xl bg-[#14181D]/60 border border-[#222933]">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
                 Display Currency
               </span>
-              <span className="text-[10px] text-[#5EEAD4] font-medium">RBI Benchmark</span>
+              <span className="text-[10px] text-[#34D399] font-medium">Fixed Reference</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {(["INR", "USD"] as ActiveCurrency[]).map((c) => (
@@ -1037,8 +1142,8 @@ export default function DashboardClient({
                   onClick={() => setCurrency(c)}
                   className={`py-1.5 rounded-lg text-xs font-bold transition-all ${
                     currency === c
-                      ? "bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] text-white shadow-sm shadow-[#4F7CFF]/30"
-                      : "bg-[#0B1021] text-[#94A3B8] hover:text-white border border-[#1E294B]"
+                      ? "bg-gradient-to-r from-[#10B981] to-[#059669] text-white shadow-sm shadow-[#10B981]/30"
+                      : "bg-[#101418] text-[#94A3B8] hover:text-white border border-[#222933]"
                   }`}
                 >
                   {c} ({CURRENCY_SYMBOLS[c]})
@@ -1046,7 +1151,7 @@ export default function DashboardClient({
               ))}
             </div>
             <div className="text-[10px] text-[#64748B] mt-2 text-center">
-              1 USD = ₹83.25 INR (RBI Reference)
+              1 USD = ₹93 INR (Fixed Reference)
             </div>
           </div>
 
@@ -1077,13 +1182,13 @@ export default function DashboardClient({
                   }}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                     isActive
-                      ? "bg-gradient-to-r from-[#4F7CFF]/20 to-[#8B5CF6]/20 text-white border border-[#4F7CFF]/40 shadow-sm"
-                      : "text-[#94A3B8] hover:text-white hover:bg-[#141D33]/60"
+                      ? "bg-gradient-to-r from-[#10B981]/20 to-[#059669]/20 text-white border border-[#10B981]/40 shadow-sm"
+                      : "text-[#94A3B8] hover:text-white hover:bg-[#14181D]/60"
                   }`}
                 >
                   <svg
                     className={`w-4 h-4 shrink-0 fill-none stroke-current stroke-2 ${
-                      isActive ? "text-[#5EEAD4]" : "text-[#64748B]"
+                      isActive ? "text-[#34D399]" : "text-[#64748B]"
                     }`}
                     viewBox="0 0 24 24"
                   >
@@ -1097,9 +1202,9 @@ export default function DashboardClient({
         </div>
 
         {/* Sidebar Footer: Organization Card & RetailIQ SaaS Core Status */}
-        <div className={`p-4 border-t border-[#1E294B] bg-[#0B1021] space-y-3 ${mobileMenuOpen ? "block" : "hidden md:block"}`}>
+        <div className={`p-4 border-t border-[#222933] bg-[#101418] space-y-3 ${mobileMenuOpen ? "block" : "hidden md:block"}`}>
           {/* Multi-Tenant Organization Switcher & User Profile */}
-          <div className="p-3 rounded-xl bg-[#141D33]/70 border border-[#1E294B] space-y-3">
+          <div className="p-3 rounded-xl bg-[#14181D]/70 border border-[#222933] space-y-3">
             <div>
               <div className="flex items-center justify-between mb-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Organization</span>
@@ -1118,7 +1223,7 @@ export default function DashboardClient({
                   onChange={(e) => {
                     router.push(`/dashboard?business_id=${e.target.value}`);
                   }}
-                  className="w-full bg-[#0B1021] border border-[#1E294B] text-xs font-semibold text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#4F7CFF]"
+                  className="w-full bg-[#101418] border border-[#222933] text-xs font-semibold text-white rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-[#10B981]"
                 >
                   {allBusinesses.map((b) => (
                     <option key={b.business.id} value={b.business.id}>
@@ -1133,7 +1238,7 @@ export default function DashboardClient({
               )}
             </div>
 
-            <div className="pt-2 border-t border-[#1E294B]/60 flex items-center justify-between text-[11px]">
+            <div className="pt-2 border-t border-[#222933]/60 flex items-center justify-between text-[11px]">
               <span className="text-[#94A3B8] truncate max-w-[120px]" title={userName ? `${userName} (${userEmail})` : userEmail}>
                 {userName || userEmail}
               </span>
@@ -1149,11 +1254,11 @@ export default function DashboardClient({
           </div>
 
           {/* System Core status */}
-          <div className="p-3 rounded-xl bg-[#141D33]/60 border border-[#1E294B]">
+          <div className="p-3 rounded-xl bg-[#14181D]/60 border border-[#222933]">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">System Core</span>
-              <span className="flex items-center gap-1 text-[10px] text-[#5EEAD4] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#5EEAD4] animate-pulse" />
+              <span className="flex items-center gap-1 text-[10px] text-[#34D399] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-pulse" />
                 Active
               </span>
             </div>
@@ -1172,12 +1277,12 @@ export default function DashboardClient({
         {/* Top Header Bar (for standard tabs) */}
         {activeTab !== "overview" && activeTab !== "forecast" && (
           <header
-            className="soft-rise-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#1E294B]"
+            className="soft-rise-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#222933]"
             style={{ animationDelay: "0ms" }}
           >
             <div>
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold uppercase tracking-widest text-[#5EEAD4]">
+                <span className="text-xs font-bold uppercase tracking-widest text-[#34D399]">
                   Enterprise Suite
                 </span>
                 <span className="text-xs text-[#64748B]">•</span>
@@ -1213,7 +1318,7 @@ export default function DashboardClient({
             <div className="flex items-center gap-2.5">
               <button
                 onClick={handleExportDashboardSummary}
-                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#141D33] text-[#94A3B8] hover:text-white border border-[#1E294B] hover:border-[#4F7CFF] transition-all"
+                className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white border border-[#222933] hover:border-[#10B981] transition-all"
                 title="Download executive KPI report as CSV"
               >
                 <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
@@ -1223,14 +1328,14 @@ export default function DashboardClient({
               </button>
 
               {/* Currency Pill */}
-              <div className="flex items-center gap-1 p-1 bg-[#141D33] rounded-xl border border-[#1E294B]">
+              <div className="flex items-center gap-1 p-1 bg-[#14181D] rounded-xl border border-[#222933]">
                 {(["INR", "USD"] as ActiveCurrency[]).map((c) => (
                   <button
                     key={c}
                     onClick={() => setCurrency(c)}
                     className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
                       currency === c
-                        ? "bg-[#4F7CFF] text-white"
+                        ? "bg-[#10B981] text-white"
                         : "text-[#94A3B8] hover:text-white"
                     }`}
                   >
@@ -1248,13 +1353,20 @@ export default function DashboardClient({
         {activeTab === "overview" && (
           <OverviewRedesign
             displayName={displayName}
+            businessName={business.name}
+            role={role}
+            isViewerFinancialRedacted={isViewerFinancialRedacted}
             selectedCohortStore={selectedForecastStore}
             currency={currency}
             setCurrency={setCurrency}
             formatMoney={formatMoney}
             onExportSummary={handleExportDashboardSummary}
-            historicalSalesTrend={HISTORICAL_SALES_TREND}
+            kpis={initialKPIs}
+            products={allProducts}
+            sales={sales}
+            benchmarkSalesTrend={HISTORICAL_SALES_TREND}
             cohortStores={COHORT_STORES}
+            onNavigateToTab={(tab) => setActiveTab(tab as DashboardTab)}
           />
         )}
 
@@ -1284,7 +1396,7 @@ export default function DashboardClient({
           <div className="space-y-6">
             {/* Catalog Control Header */}
             <div
-              className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933] flex flex-col lg:flex-row lg:items-center justify-between gap-4"
               style={{ animationDelay: `${0 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
             >
               <div className="flex flex-wrap items-center gap-2">
@@ -1296,8 +1408,8 @@ export default function DashboardClient({
                       onClick={() => setSelectedCategory(cat)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                         selectedCategory === cat
-                          ? "bg-[#4F7CFF] text-white shadow-sm"
-                          : "bg-[#141D33] text-[#94A3B8] hover:text-white border border-[#1E294B]"
+                          ? "bg-[#10B981] text-white shadow-sm"
+                          : "bg-[#14181D] text-[#94A3B8] hover:text-white border border-[#222933]"
                       }`}
                     >
                       {cat}
@@ -1306,38 +1418,52 @@ export default function DashboardClient({
                 )}
               </div>
 
-              {/* Action Buttons: Add Product & Export CSV */}
+              {/* Action Buttons: Add Product, Import CSV & Export CSV */}
               <div className="flex items-center gap-2.5">
-                <button
-                  onClick={handleOpenAddProduct}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] hover:brightness-110 shadow-md shadow-[#4F7CFF]/20 transition-all"
-                >
-                  <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
-                    <path d="M12 4v16m8-8H4" />
-                  </svg>
-                  <span>Add Product</span>
-                </button>
+                {role !== 'viewer' && (
+                  <>
+                    <button
+                      onClick={handleOpenAddProduct}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-md shadow-[#10B981]/20 transition-all cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
+                        <path d="M12 4v16m8-8H4" />
+                      </svg>
+                      <span>Add Product</span>
+                    </button>
+
+                    <button
+                      onClick={() => setIsProductCSVModalOpen(true)}
+                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#34D399] hover:text-white border border-[#222933] hover:border-[#34D399]/60 transition-all cursor-pointer"
+                    >
+                      <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
+                        <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                      </svg>
+                      <span>Import CSV</span>
+                    </button>
+                  </>
+                )}
 
                 <div className="relative group">
                   <button
                     onClick={() => handleExportProducts(false)}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#141D33] text-[#94A3B8] hover:text-white border border-[#1E294B] hover:border-[#4F7CFF] transition-all"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white border border-[#222933] hover:border-[#10B981] transition-all"
                   >
                     <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
                       <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
                     <span>Export CSV</span>
                   </button>
-                  <div className="absolute right-0 top-full mt-1 hidden group-hover:flex flex-col bg-[#0B1021] border border-[#1E294B] rounded-xl shadow-xl z-20 py-1 min-w-[170px]">
+                  <div className="absolute right-0 top-full mt-1 hidden group-hover:flex flex-col bg-[#101418] border border-[#222933] rounded-xl shadow-xl z-20 py-1 min-w-[170px]">
                     <button
                       onClick={() => handleExportProducts(true)}
-                      className="px-3 py-2 text-left text-xs text-[#94A3B8] hover:text-white hover:bg-[#141D33]"
+                      className="px-3 py-2 text-left text-xs text-[#94A3B8] hover:text-white hover:bg-[#14181D]"
                     >
                       Export Filtered View
                     </button>
                     <button
                       onClick={() => handleExportProducts(false)}
-                      className="px-3 py-2 text-left text-xs text-[#94A3B8] hover:text-white hover:bg-[#141D33]"
+                      className="px-3 py-2 text-left text-xs text-[#94A3B8] hover:text-white hover:bg-[#14181D]"
                     >
                       Export All Products
                     </button>
@@ -1357,7 +1483,7 @@ export default function DashboardClient({
                   placeholder="Search products by name, SKU, or supplier..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 rounded-xl bg-[#0B1021] border border-[#1E294B] text-xs text-white placeholder-[#64748B] focus:outline-none focus:border-[#4F7CFF]"
+                  className="w-full pl-9 pr-4 py-2 rounded-xl bg-[#101418] border border-[#222933] text-xs text-white placeholder-[#64748B] focus:outline-none focus:border-[#10B981]"
                 />
                 <svg
                   className="w-4 h-4 absolute left-3 top-2.5 text-[#64748B]"
@@ -1374,7 +1500,7 @@ export default function DashboardClient({
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
-                  className="bg-[#0B1021] border border-[#1E294B] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#4F7CFF]"
+                  className="bg-[#101418] border border-[#222933] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#10B981]"
                 >
                   <option value="name">Name</option>
                   <option value="price">Price</option>
@@ -1384,7 +1510,7 @@ export default function DashboardClient({
 
                 <button
                   onClick={() => setSortOrder(sortOrder === "asc" ? "desc" : "asc")}
-                  className="p-1.5 rounded-lg bg-[#0B1021] border border-[#1E294B] text-[#94A3B8] hover:text-white"
+                  className="p-1.5 rounded-lg bg-[#101418] border border-[#222933] text-[#94A3B8] hover:text-white"
                   title="Toggle Ascending/Descending"
                 >
                   {sortOrder === "asc" ? "↑" : "↓"}
@@ -1394,10 +1520,10 @@ export default function DashboardClient({
 
             {/* Products Table Card */}
             <div
-              className="soft-rise-card glass-card rounded-2xl border border-[#1E294B] overflow-hidden"
+              className="soft-rise-card glass-card rounded-2xl border border-[#222933] overflow-hidden"
               style={{ animationDelay: `${2 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
             >
-              <div className="px-5 py-4 border-b border-[#1E294B] flex items-center justify-between">
+              <div className="px-5 py-4 border-b border-[#222933] flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-white">Merchandise Inventory & SKU Pricing</h2>
                   <p className="text-xs text-[#94A3B8]">
@@ -1406,17 +1532,57 @@ export default function DashboardClient({
                 </div>
                 <div className="flex items-center gap-2">
                   {dbProducts.length > 0 && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#4F7CFF]/15 text-[#A5B4FC] border border-[#4F7CFF]/30">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#10B981]/15 text-[#A5B4FC] border border-[#10B981]/30">
                       {dbProducts.length} Database SKUs
                     </span>
                   )}
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#141D33] text-[#5EEAD4] border border-[#1E294B]">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#14181D] text-[#34D399] border border-[#222933]">
                     Live Storage
                   </span>
                 </div>
               </div>
 
-              {filteredProducts.length === 0 ? (
+              {dbProducts.length === 0 ? (
+                <div className="p-10 sm:p-14 text-center rounded-2xl border border-[#222933] bg-[#101418]/80 backdrop-blur-md">
+                  <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-[#10B981]/20 to-[#059669]/20 border border-[#10B981]/30 flex items-center justify-center mx-auto mb-4 shadow-lg shadow-[#10B981]/10">
+                    <svg className="w-8 h-8 text-[#34D399]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.75" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+                    </svg>
+                  </div>
+                  <h3 className="text-lg sm:text-xl font-extrabold text-white tracking-tight">
+                    Your Product Catalog is Empty
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#94A3B8] mt-2 max-w-md mx-auto leading-relaxed">
+                    Add physical inventory items, configure safety stock reorder thresholds, and set unit selling prices to activate forecasting and POS operations.
+                  </p>
+
+                  <div className="flex items-center justify-center gap-3 mt-6 flex-wrap">
+                    {role !== "viewer" && (
+                      <>
+                        <button
+                          onClick={handleOpenAddProduct}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-lg shadow-[#10B981]/20 transition-all cursor-pointer"
+                        >
+                          <svg className="w-4 h-4 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
+                            <path d="M12 4v16m8-8H4" />
+                          </svg>
+                          <span>Add First Product</span>
+                        </button>
+
+                        <button
+                          onClick={() => setIsProductCSVModalOpen(true)}
+                          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#14181D] hover:bg-[#222933] border border-[#222933] hover:border-[#10B981]/60 shadow-sm transition-all cursor-pointer"
+                        >
+                          <svg className="w-4 h-4 fill-none stroke-current stroke-2 text-[#34D399]" viewBox="0 0 24 24">
+                            <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                          </svg>
+                          <span>Import Catalog CSV</span>
+                        </button>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ) : filteredProducts.length === 0 ? (
                 <div className="p-12 text-center text-[#94A3B8]">
                   <p className="text-sm">No products found matching active filter criteria.</p>
                   <button
@@ -1424,7 +1590,7 @@ export default function DashboardClient({
                       setSelectedCategory("All");
                       setSearchQuery("");
                     }}
-                    className="mt-3 px-3 py-1.5 rounded-lg text-xs bg-[#141D33] border border-[#1E294B] text-white hover:border-[#4F7CFF]"
+                    className="mt-3 px-3 py-1.5 rounded-lg text-xs bg-[#14181D] border border-[#222933] text-white hover:border-[#10B981]"
                   >
                     Reset Filters
                   </button>
@@ -1432,7 +1598,7 @@ export default function DashboardClient({
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-[#94A3B8]">
-                    <thead className="bg-[#141D33]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#1E294B]">
+                    <thead className="bg-[#14181D]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#222933]">
                       <tr>
                         <th className="px-4 py-3">SKU</th>
                         <th className="px-4 py-3">Product Name</th>
@@ -1450,7 +1616,7 @@ export default function DashboardClient({
                         <th className="px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E294B]/60">
+                    <tbody className="divide-y divide-[#222933]/60">
                       {filteredProducts.map((p) => {
                         const marginPct =
                           p.basePriceINR > 0
@@ -1459,7 +1625,7 @@ export default function DashboardClient({
                         const isLowStock = p.currentStock <= p.reorderLevel;
 
                         return (
-                          <tr key={p.id} className="hover:bg-[#141D33]/40 transition-colors">
+                          <tr key={p.id} className="hover:bg-[#14181D]/40 transition-colors">
                             <td className="px-4 py-3 font-mono font-bold text-[#A5B4FC]">{p.sku}</td>
                             <td className="px-4 py-3 font-semibold text-white">
                               <div>{p.name}</div>
@@ -1470,7 +1636,7 @@ export default function DashboardClient({
                               )}
                             </td>
                             <td className="px-4 py-3">
-                              <span className="px-2 py-0.5 rounded bg-[#141D33] border border-[#1E294B] text-[10px] font-medium text-[#94A3B8]">
+                              <span className="px-2 py-0.5 rounded bg-[#14181D] border border-[#222933] text-[10px] font-medium text-[#94A3B8]">
                                 {p.category}
                               </span>
                             </td>
@@ -1488,7 +1654,7 @@ export default function DashboardClient({
                               {role === 'viewer' ? (
                                 <span className="text-[11px] text-[#64748B] italic">—</span>
                               ) : (
-                                <span className={marginPct >= 0 ? "text-[#5EEAD4]" : "text-red-400"}>
+                                <span className={marginPct >= 0 ? "text-[#34D399]" : "text-red-400"}>
                                   {marginPct}%
                                 </span>
                               )}
@@ -1501,11 +1667,11 @@ export default function DashboardClient({
                             <td className="px-4 py-3 text-[#A5B4FC] font-medium">{p.reorderLevel} units</td>
                             <td className="px-4 py-3">
                               {p.isUserAdded ? (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#8B5CF6]/20 text-[#A5B4FC] border border-[#8B5CF6]/40">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#059669]/20 text-[#A5B4FC] border border-[#059669]/40">
                                   User Added
                                 </span>
                               ) : (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#141D33] text-[#64748B] border border-[#1E294B]">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#14181D] text-[#64748B] border border-[#222933]">
                                   Demo Catalog
                                 </span>
                               )}
@@ -1518,7 +1684,7 @@ export default function DashboardClient({
                                   <>
                                     <button
                                       onClick={() => handleOpenEditProduct(p)}
-                                      className="px-2.5 py-1 rounded bg-[#141D33] border border-[#1E294B] text-[#A5B4FC] hover:text-white hover:border-[#4F7CFF] text-[11px] font-medium transition-colors"
+                                      className="px-2.5 py-1 rounded bg-[#14181D] border border-[#222933] text-[#A5B4FC] hover:text-white hover:border-[#10B981] text-[11px] font-medium transition-colors"
                                     >
                                       Edit
                                     </button>
@@ -1546,8 +1712,8 @@ export default function DashboardClient({
             {/* ADD / EDIT PRODUCT MODAL (WITH DYNAMIC CURRENCY & CLARIFIED QUANTITIES) */}
             {isProductModalOpen && (
               <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-                <div className="bg-[#0B1021] border border-[#1E294B] rounded-2xl p-6 max-w-lg w-full shadow-2xl overflow-y-auto max-h-[90vh]">
-                  <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#1E294B]">
+                <div className="bg-[#101418] border border-[#222933] rounded-2xl p-6 max-w-lg w-full shadow-2xl overflow-y-auto max-h-[90vh]">
+                  <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#222933]">
                     <div>
                       <h3 className="text-base font-bold text-white">
                         {editingProductId ? "Edit Custom Product" : "Add New Product to Catalog"}
@@ -1577,9 +1743,9 @@ export default function DashboardClient({
                         placeholder="e.g. Ergonomic Office Chair"
                         value={productForm.name}
                         onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
-                        className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                          formErrors.name ? "border-red-500" : "border-[#1E294B]"
-                        } text-white focus:outline-none focus:border-[#4F7CFF]`}
+                        className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                          formErrors.name ? "border-red-500" : "border-[#222933]"
+                        } text-white focus:outline-none focus:border-[#10B981]`}
                       />
                       {formErrors.name && <p className="text-red-400 text-[10px] mt-1">{formErrors.name}</p>}
                     </div>
@@ -1595,9 +1761,9 @@ export default function DashboardClient({
                           placeholder="e.g. HOM-901"
                           value={productForm.sku}
                           onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                            formErrors.sku ? "border-red-500" : "border-[#1E294B]"
-                          } text-white font-mono focus:outline-none focus:border-[#4F7CFF]`}
+                          className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                            formErrors.sku ? "border-red-500" : "border-[#222933]"
+                          } text-white font-mono focus:outline-none focus:border-[#10B981]`}
                         />
                         {formErrors.sku && <p className="text-red-400 text-[10px] mt-1">{formErrors.sku}</p>}
                       </div>
@@ -1609,7 +1775,7 @@ export default function DashboardClient({
                         <select
                           value={productForm.category}
                           onChange={(e) => setProductForm({ ...productForm, category: e.target.value as any })}
-                          className="w-full px-3 py-2 rounded-xl bg-[#141D33] border border-[#1E294B] text-white focus:outline-none focus:border-[#4F7CFF]"
+                          className="w-full px-3 py-2 rounded-xl bg-[#14181D] border border-[#222933] text-white focus:outline-none focus:border-[#10B981]"
                         >
                           <option value="Apparel">Apparel</option>
                           <option value="Electronics">Electronics</option>
@@ -1634,9 +1800,9 @@ export default function DashboardClient({
                           placeholder={currency === "INR" ? "e.g. 1299.00" : "e.g. 15.60"}
                           value={productForm.sellingPrice}
                           onChange={(e) => setProductForm({ ...productForm, sellingPrice: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                            formErrors.sellingPrice ? "border-red-500" : "border-[#1E294B]"
-                          } text-white focus:outline-none focus:border-[#4F7CFF]`}
+                          className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                            formErrors.sellingPrice ? "border-red-500" : "border-[#222933]"
+                          } text-white focus:outline-none focus:border-[#10B981]`}
                         />
                         {formErrors.sellingPrice && (
                           <p className="text-red-400 text-[10px] mt-1">{formErrors.sellingPrice}</p>
@@ -1654,9 +1820,9 @@ export default function DashboardClient({
                           placeholder={currency === "INR" ? "e.g. 850.00" : "e.g. 10.20"}
                           value={productForm.costPrice}
                           onChange={(e) => setProductForm({ ...productForm, costPrice: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                            formErrors.costPrice ? "border-red-500" : "border-[#1E294B]"
-                          } text-white focus:outline-none focus:border-[#4F7CFF]`}
+                          className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                            formErrors.costPrice ? "border-red-500" : "border-[#222933]"
+                          } text-white focus:outline-none focus:border-[#10B981]`}
                         />
                         {formErrors.costPrice && (
                           <p className="text-red-400 text-[10px] mt-1">{formErrors.costPrice}</p>
@@ -1676,9 +1842,9 @@ export default function DashboardClient({
                           placeholder="e.g. 150"
                           value={productForm.currentStock}
                           onChange={(e) => setProductForm({ ...productForm, currentStock: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                            formErrors.currentStock ? "border-red-500" : "border-[#1E294B]"
-                          } text-white focus:outline-none focus:border-[#4F7CFF]`}
+                          className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                            formErrors.currentStock ? "border-red-500" : "border-[#222933]"
+                          } text-white focus:outline-none focus:border-[#10B981]`}
                         />
                         <p className="text-[10px] text-[#64748B] mt-1">
                           How many units are currently available in inventory.
@@ -1698,9 +1864,9 @@ export default function DashboardClient({
                           placeholder="e.g. 45"
                           value={productForm.reorderLevel}
                           onChange={(e) => setProductForm({ ...productForm, reorderLevel: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                            formErrors.reorderLevel ? "border-red-500" : "border-[#1E294B]"
-                          } text-white focus:outline-none focus:border-[#4F7CFF]`}
+                          className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                            formErrors.reorderLevel ? "border-red-500" : "border-[#222933]"
+                          } text-white focus:outline-none focus:border-[#10B981]`}
                         />
                         <p className="text-[10px] text-[#64748B] mt-1">
                           When stock reaches this level, a replenishment alert is triggered.
@@ -1719,7 +1885,7 @@ export default function DashboardClient({
                           placeholder="e.g. 7"
                           value={productForm.leadTimeDays}
                           onChange={(e) => setProductForm({ ...productForm, leadTimeDays: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl bg-[#141D33] border border-[#1E294B] text-white focus:outline-none focus:border-[#4F7CFF]"
+                          className="w-full px-3 py-2 rounded-xl bg-[#14181D] border border-[#222933] text-white focus:outline-none focus:border-[#10B981]"
                         />
                         <p className="text-[10px] text-[#64748B] mt-1">
                           Number of days required for the supplier to deliver the order.
@@ -1735,7 +1901,7 @@ export default function DashboardClient({
                         placeholder="e.g. Apex Furnishings Inc."
                         value={productForm.supplierName}
                         onChange={(e) => setProductForm({ ...productForm, supplierName: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-[#141D33] border border-[#1E294B] text-white focus:outline-none focus:border-[#4F7CFF]"
+                        className="w-full px-3 py-2 rounded-xl bg-[#14181D] border border-[#222933] text-white focus:outline-none focus:border-[#10B981]"
                       />
                     </div>
 
@@ -1747,24 +1913,125 @@ export default function DashboardClient({
                         placeholder="Optional SKU details, material composition, or packaging specs..."
                         value={productForm.description}
                         onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-[#141D33] border border-[#1E294B] text-white focus:outline-none focus:border-[#4F7CFF]"
+                        className="w-full px-3 py-2 rounded-xl bg-[#14181D] border border-[#222933] text-white focus:outline-none focus:border-[#10B981]"
                       />
                     </div>
 
                     {/* Modal Buttons */}
-                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#1E294B]">
+                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#222933]">
                       <button
                         type="button"
                         onClick={() => setIsProductModalOpen(false)}
-                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#141D33] text-[#94A3B8] hover:text-white transition-colors"
+                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white transition-colors"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
-                        className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] hover:brightness-110 shadow-md shadow-[#4F7CFF]/20 transition-all"
+                        className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-md shadow-[#10B981]/20 transition-all"
                       >
                         {editingProductId ? "Save Changes" : "Create Product"}
+                      </button>
+                    </div>
+                  </form>
+                </div>
+              </div>
+            )}
+
+            {/* PRODUCT CSV BATCH IMPORT MODAL */}
+            {isProductCSVModalOpen && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
+                <div className="bg-[#101418] border border-[#222933] rounded-2xl p-6 max-w-lg w-full shadow-2xl">
+                  <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#222933]">
+                    <div>
+                      <h3 className="text-base font-bold text-white">Import Product Catalog CSV</h3>
+                      <p className="text-xs text-[#94A3B8] mt-0.5">
+                        Bulk import retail products with SKU, names, prices, stock, and reorder levels.
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => {
+                        setIsProductCSVModalOpen(false);
+                        setProductCSVError(null);
+                        setProductCSVSuccess(null);
+                      }}
+                      className="text-[#94A3B8] hover:text-white text-xl font-bold p-1 cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </div>
+
+                  <form onSubmit={handleImportProductCSV} className="space-y-4">
+                    {/* Template download callout */}
+                    <div className="p-3.5 rounded-xl bg-[#14181D]/60 border border-[#222933] flex items-center justify-between gap-3">
+                      <div className="text-xs text-[#94A3B8]">
+                        <span className="font-semibold text-white">Need a CSV template?</span>
+                        <p className="text-[11px] text-[#64748B]">Download our formatted CSV template with required column headers.</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleDownloadSampleProductCSV}
+                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#34D399] bg-[#34D399]/10 border border-[#34D399]/30 hover:bg-[#34D399]/20 transition-all cursor-pointer shrink-0"
+                      >
+                        Download Template
+                      </button>
+                    </div>
+
+                    {/* File Drop / Select */}
+                    <div>
+                      <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">
+                        Select CSV File (Max 5,000 rows)
+                      </label>
+                      <input
+                        type="file"
+                        accept=".csv"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] || null;
+                          setProductCSVFile(file);
+                          setProductCSVError(null);
+                        }}
+                        className="w-full text-xs text-[#94A3B8] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#10B981] file:text-white hover:file:brightness-110 cursor-pointer border border-[#222933] rounded-xl p-2 bg-[#14181D]"
+                      />
+                    </div>
+
+                    {/* Error / Success Alerts */}
+                    {productCSVError && (
+                      <div className="p-3 rounded-xl bg-red-950/40 border border-red-800/60 text-xs text-red-300">
+                        {productCSVError}
+                      </div>
+                    )}
+                    {productCSVSuccess && (
+                      <div className="p-3 rounded-xl bg-teal-950/40 border border-teal-800/60 text-xs text-teal-300">
+                        {productCSVSuccess}
+                      </div>
+                    )}
+
+                    {/* Modal Buttons */}
+                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#222933]">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setIsProductCSVModalOpen(false);
+                          setProductCSVError(null);
+                          setProductCSVSuccess(null);
+                        }}
+                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white transition-colors cursor-pointer"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isImportingProducts || !productCSVFile}
+                        className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-md shadow-[#10B981]/20 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        {isImportingProducts ? (
+                          <>
+                            <div className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                            <span>Importing Products...</span>
+                          </>
+                        ) : (
+                          <span>Upload & Import</span>
+                        )}
                       </button>
                     </div>
                   </form>
@@ -1775,7 +2042,7 @@ export default function DashboardClient({
             {/* PRODUCT DELETE CONFIRMATION MODAL */}
             {deletingProduct && (
               <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-                <div className="bg-[#0B1021] border border-red-900/40 rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+                <div className="bg-[#101418] border border-red-900/40 rounded-2xl p-6 max-w-sm w-full shadow-2xl">
                   <div className="flex items-center gap-3 text-red-400 mb-3">
                     <svg className="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
@@ -1793,7 +2060,7 @@ export default function DashboardClient({
                   <div className="flex items-center justify-end gap-3">
                     <button
                       onClick={() => setDeletingProduct(null)}
-                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#141D33] text-[#94A3B8] hover:text-white"
+                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white"
                     >
                       Cancel
                     </button>
@@ -1815,13 +2082,13 @@ export default function DashboardClient({
         {/* ----------------------------------------------------------- */}
         {activeTab === "forecast" && (
           <div className="space-y-6">
-            <div className="flex items-center justify-between p-2 rounded-xl bg-[#0B1021] border border-[#1E294B]">
+            <div className="flex items-center justify-between p-2 rounded-xl bg-[#101418] border border-[#222933]">
               <div className="flex items-center gap-2">
                 <button
                   onClick={() => setForecastViewMode("products")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     forecastViewMode === "products"
-                      ? "bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] text-white shadow-sm"
+                      ? "bg-gradient-to-r from-[#10B981] to-[#059669] text-white shadow-sm"
                       : "text-[#94A3B8] hover:text-white"
                   }`}
                 >
@@ -1831,7 +2098,7 @@ export default function DashboardClient({
                   onClick={() => setForecastViewMode("benchmark")}
                   className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
                     forecastViewMode === "benchmark"
-                      ? "bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] text-white shadow-sm"
+                      ? "bg-gradient-to-r from-[#10B981] to-[#059669] text-white shadow-sm"
                       : "text-[#94A3B8] hover:text-white"
                   }`}
                 >
@@ -1888,7 +2155,7 @@ export default function DashboardClient({
         {activeTab === "replenishment" && (
           <div className="space-y-6">
             <div
-              className="soft-rise-card glass-card p-5 sm:p-6 rounded-2xl border border-[#1E294B]"
+              className="soft-rise-card glass-card p-5 sm:p-6 rounded-2xl border border-[#222933]"
               style={{ animationDelay: `${0 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
             >
               <div className="flex items-center justify-between mb-4">
@@ -1896,7 +2163,7 @@ export default function DashboardClient({
                   <h2 className="text-base font-bold text-white">Interactive Reorder Point & Safety Stock Simulator</h2>
                   <p className="text-xs text-[#94A3B8]">Calibrate stochastic inventory safety buffers and recommended purchase orders.</p>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#141D33] text-[#5EEAD4] border border-[#5EEAD4]/20">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#14181D] text-[#34D399] border border-[#34D399]/20">
                   Illustrative Simulator
                 </span>
               </div>
@@ -1914,7 +2181,7 @@ export default function DashboardClient({
                     step="10"
                     value={simDemand}
                     onChange={(e) => setSimDemand(Number(e.target.value))}
-                    className="w-full accent-[#4F7CFF]"
+                    className="w-full accent-[#10B981]"
                   />
                 </div>
 
@@ -1930,7 +2197,7 @@ export default function DashboardClient({
                     step="1"
                     value={simLeadTime}
                     onChange={(e) => setSimLeadTime(Number(e.target.value))}
-                    className="w-full accent-[#4F7CFF]"
+                    className="w-full accent-[#10B981]"
                   />
                 </div>
 
@@ -1946,7 +2213,7 @@ export default function DashboardClient({
                     step="5"
                     value={simStdDev}
                     onChange={(e) => setSimStdDev(Number(e.target.value))}
-                    className="w-full accent-[#4F7CFF]"
+                    className="w-full accent-[#10B981]"
                   />
                 </div>
 
@@ -1959,8 +2226,8 @@ export default function DashboardClient({
                         onClick={() => setSimServiceLevel(lvl)}
                         className={`py-1 rounded-lg text-xs font-bold transition-all ${
                           simServiceLevel === lvl
-                            ? "bg-[#4F7CFF] text-white"
-                            : "bg-[#0B1021] text-[#94A3B8] border border-[#1E294B]"
+                            ? "bg-[#10B981] text-white"
+                            : "bg-[#101418] text-[#94A3B8] border border-[#222933]"
                         }`}
                       >
                         {Math.round(lvl * 100)}%
@@ -1970,7 +2237,7 @@ export default function DashboardClient({
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-[#0B1021]/60 border border-[#1E294B]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-[#101418]/60 border border-[#222933]">
                 <div>
                   <div className="text-[11px] text-[#94A3B8] font-medium">Lead Time Demand (d × L)</div>
                   <div className="text-xl font-bold text-white mt-1">{leadTimeDemand.toLocaleString()} units</div>
@@ -1979,7 +2246,7 @@ export default function DashboardClient({
 
                 <div>
                   <div className="text-[11px] text-[#94A3B8] font-medium">Safety Stock (Z × σ × √L)</div>
-                  <div className="text-xl font-bold text-[#5EEAD4] mt-1">{safetyStock.toLocaleString()} units</div>
+                  <div className="text-xl font-bold text-[#34D399] mt-1">{safetyStock.toLocaleString()} units</div>
                   <div className="text-[10px] text-[#64748B]">Z = {zScores[simServiceLevel]} buffer</div>
                 </div>
 
@@ -2020,74 +2287,100 @@ export default function DashboardClient({
           <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div
-                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B]"
+                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933]"
                 style={{ animationDelay: `${0 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">TOTAL ON-HAND UNITS</div>
                 <div className="text-2xl font-extrabold text-white">
                   {allProducts.reduce((acc, p) => acc + p.currentStock, 0).toLocaleString()} <span className="text-sm font-normal text-[#94A3B8]">Units</span>
                 </div>
-                <div className="text-xs text-[#5EEAD4] mt-2">Across {allProducts.length} catalog items</div>
+                <div className="text-xs text-[#34D399] mt-2">Across {allProducts.length} catalog items</div>
               </div>
 
               <div
-                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B]"
+                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933]"
                 style={{ animationDelay: `${1 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">INVENTORY VALUATION</div>
                 <div className="text-2xl font-extrabold text-white">
-                  {formatMoney(allProducts.reduce((acc, p) => acc + p.currentStock * p.costINR, 0))}
+                  {role === 'viewer' ? (
+                    <span className="text-sm font-semibold text-slate-500 italic">🔒 Restricted (Viewer)</span>
+                  ) : (
+                    formatMoney(allProducts.reduce((acc, p) => acc + p.currentStock * p.costINR, 0))
+                  )}
                 </div>
                 <div className="text-xs text-[#94A3B8] mt-2">At current cost basis</div>
               </div>
 
               <div
-                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B]"
+                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933]"
                 style={{ animationDelay: `${2 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">DAYS OF SUPPLY</div>
-                <div className="text-2xl font-extrabold text-[#5EEAD4]">48.2 Days</div>
+                <div className="text-2xl font-extrabold text-[#34D399]">
+                  {allProducts.length > 0 ? "48.2 Days" : "0 Days"}
+                </div>
                 <div className="text-xs text-[#64748B] mt-2">Optimal range: 35–60 days</div>
               </div>
 
               <div
-                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B]"
+                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933]"
                 style={{ animationDelay: `${3 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">TURNOVER VELOCITY</div>
-                <div className="text-2xl font-extrabold text-[#A5B4FC]">8.4x / yr</div>
-                <div className="text-xs text-[#5EEAD4] mt-2">Top decile retail benchmark</div>
+                <div className="text-2xl font-extrabold text-[#A5B4FC]">
+                  {allProducts.length > 0 ? "8.4x / yr" : "0.0x / yr"}
+                </div>
+                <div className="text-xs text-[#34D399] mt-2">Top decile retail benchmark</div>
               </div>
             </div>
 
             <div
-              className="soft-rise-card glass-card p-6 rounded-2xl border border-[#1E294B]"
+              className="soft-rise-card glass-card p-6 rounded-2xl border border-[#222933]"
               style={{ animationDelay: `${4 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
             >
               <h2 className="text-base font-bold text-white mb-4">Stock Breakdown by Product Line</h2>
               <div className="space-y-4">
-                {[
-                  { name: "Apparel", units: 1440, valINR: 8880600, pct: 20 },
-                  { name: "Electronics", units: 1320, valINR: 16479650, pct: 38 },
-                  { name: "Home & Kitchen", units: 1660, valINR: 6696550, pct: 15 },
-                  { name: "Health & Beauty", units: 2860, valINR: 5631600, pct: 13 },
-                  { name: "Gourmet & Groceries", units: 2960, valINR: 5893325, pct: 14 },
-                ].map((c) => (
-                  <div key={c.name} className="space-y-1.5">
-                    <div className="flex justify-between text-xs">
-                      <span className="font-semibold text-white">{c.name}</span>
-                      <span className="text-[#94A3B8]">
-                        {c.units} units • <strong className="text-white">{formatMoney(c.valINR)}</strong> ({c.pct}%)
-                      </span>
-                    </div>
-                    <div className="w-full h-2 rounded-full bg-[#141D33] overflow-hidden">
-                      <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6]"
-                        style={{ width: `${c.pct * 2}%` }}
-                      />
-                    </div>
+                {allProducts.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-[#94A3B8] border border-[#222933] rounded-xl bg-[#101418]/40">
+                    No products registered in this business catalog yet. Add products to populate category inventory distribution.
                   </div>
-                ))}
+                ) : (
+                  (() => {
+                    const totalVal = allProducts.reduce((sum, p) => sum + p.currentStock * p.basePriceINR, 0) || 1;
+                    const catMap = new Map<string, { units: number; valINR: number }>();
+                    allProducts.forEach((p) => {
+                      const cat = p.category || "General";
+                      const cur = catMap.get(cat) || { units: 0, valINR: 0 };
+                      cur.units += Number(p.currentStock) || 0;
+                      cur.valINR += (Number(p.currentStock) || 0) * (Number(p.basePriceINR) || 0);
+                      catMap.set(cat, cur);
+                    });
+                    return Array.from(catMap.entries()).map(([name, data]) => {
+                      const pct = Math.round((data.valINR / totalVal) * 100);
+                      return (
+                        <div key={name} className="space-y-1.5">
+                          <div className="flex justify-between text-xs">
+                            <span className="font-semibold text-white">{name}</span>
+                            <span className="text-[#94A3B8]">
+                              {data.units.toLocaleString()} units •{" "}
+                              <strong className="text-white">
+                                {role === 'viewer' ? "🔒" : formatMoney(data.valINR)}
+                              </strong>{" "}
+                              ({pct}%)
+                            </span>
+                          </div>
+                          <div className="w-full h-2 rounded-full bg-[#14181D] overflow-hidden">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#059669]"
+                              style={{ width: `${Math.min(100, Math.max(5, pct))}%` }}
+                            />
+                          </div>
+                        </div>
+                      );
+                    });
+                  })()
+                )}
               </div>
             </div>
           </div>
@@ -2100,11 +2393,16 @@ export default function DashboardClient({
           <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               <div
-                className="soft-rise-card glass-card p-6 rounded-2xl border border-[#1E294B]"
+                className="soft-rise-card glass-card p-6 rounded-2xl border border-[#222933]"
                 style={{ animationDelay: `${0 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
-                <h2 className="text-base font-bold text-white mb-1">Weekly Day-of-Week Revenue Curve</h2>
-                <p className="text-xs text-[#94A3B8] mb-4">Average sales volume by day of week across evaluated stores.</p>
+                <div className="flex items-center gap-2 mb-1 flex-wrap">
+                  <h2 className="text-base font-bold text-white">Weekly Day-of-Week Revenue Curve</h2>
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#059669]/15 text-[#A78BFA] border border-[#059669]/30 uppercase">
+                    [INDUSTRY BENCHMARK]
+                  </span>
+                </div>
+                <p className="text-xs text-[#94A3B8] mb-4">Empirical day-of-week sales volume across Rossmann retail holdout dataset.</p>
 
                 <div className="space-y-3">
                   {[
@@ -2121,10 +2419,10 @@ export default function DashboardClient({
                         <span className="font-semibold text-white">{d.day}</span>
                         <span className="text-[#A5B4FC] font-bold">{formatMoney(d.valINR)}</span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-[#141D33] overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-[#14181D] overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
-                            d.pct === 0 ? "bg-transparent" : "bg-gradient-to-r from-[#4F7CFF] to-[#5EEAD4]"
+                            d.pct === 0 ? "bg-transparent" : "bg-gradient-to-r from-[#10B981] to-[#34D399]"
                           }`}
                           style={{ width: `${d.pct}%` }}
                         />
@@ -2135,25 +2433,30 @@ export default function DashboardClient({
               </div>
 
               <div
-                className="soft-rise-card glass-card p-6 rounded-2xl border border-[#1E294B] flex flex-col justify-between"
+                className="soft-rise-card glass-card p-6 rounded-2xl border border-[#222933] flex flex-col justify-between"
                 style={{ animationDelay: `${1 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div>
-                  <h2 className="text-base font-bold text-white mb-1">Promotional Uplift Calibration</h2>
+                  <div className="flex items-center gap-2 mb-1 flex-wrap">
+                    <h2 className="text-base font-bold text-white">Promotional Uplift Calibration</h2>
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#059669]/15 text-[#A78BFA] border border-[#059669]/30 uppercase">
+                      [INDUSTRY BENCHMARK]
+                    </span>
+                  </div>
                   <p className="text-xs text-[#94A3B8] mb-4">
-                    Observed revenue sensitivity when Promo = 1 vs non-promotional trading days.
+                    Observed revenue sensitivity when Promo = 1 vs non-promotional trading days on benchmark dataset.
                   </p>
 
-                  <div className="p-4 rounded-xl bg-[#0B1021] border border-[#1E294B] space-y-3 mb-4">
+                  <div className="p-4 rounded-xl bg-[#101418] border border-[#222933] space-y-3 mb-4">
                     <div className="flex justify-between text-xs">
                       <span className="text-[#94A3B8]">Baseline Non-Promo Mean:</span>
                       <strong className="text-white">{formatMoney(552330)} / day</strong>
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-[#94A3B8]">Promotional Active Mean:</span>
-                      <strong className="text-[#5EEAD4]">{formatMoney(653951.5)} / day</strong>
+                      <strong className="text-[#34D399]">{formatMoney(653951.5)} / day</strong>
                     </div>
-                    <div className="flex justify-between text-xs pt-2 border-t border-[#1E294B]">
+                    <div className="flex justify-between text-xs pt-2 border-t border-[#222933]">
                       <span className="text-[#A5B4FC] font-semibold">Net Verified Lift:</span>
                       <strong className="text-emerald-400 font-bold">+18.4% Revenue Uplift</strong>
                     </div>
@@ -2173,27 +2476,39 @@ export default function DashboardClient({
         {/* ----------------------------------------------------------- */}
         {activeTab === "models" && (
           <div className="space-y-6">
+            <div className="soft-rise-card glass-card p-4 sm:p-5 rounded-2xl border border-[#222933]">
+              <div className="flex items-center gap-2 flex-wrap mb-1">
+                <h2 className="text-sm sm:text-base font-bold text-white">Machine Learning Model Benchmark Leaderboard</h2>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#059669]/15 text-[#A78BFA] border border-[#059669]/30 uppercase">
+                  [OFFLINE EVALUATION HARNESS]
+                </span>
+              </div>
+              <p className="text-xs text-[#94A3B8]">
+                Pre-computed fixed-origin holdout benchmark comparing HistGradientBoosting against baseline statistical models on retail time series.
+              </p>
+            </div>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div
-                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B]"
+                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933]"
                 style={{ animationDelay: `${0 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">CHAMPION MODEL WAPE</div>
-                <div className="text-3xl font-extrabold text-[#5EEAD4]">8.84%</div>
+                <div className="text-3xl font-extrabold text-[#34D399]">8.84%</div>
                 <div className="text-xs text-[#64748B] mt-1.5">HistGradientBoosting</div>
               </div>
 
               <div
-                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B]"
+                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933]"
                 style={{ animationDelay: `${1 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">TARGET LEAKAGE RATE</div>
-                <div className="text-3xl font-extrabold text-[#5EEAD4]">0.00%</div>
+                <div className="text-3xl font-extrabold text-[#34D399]">0.00%</div>
                 <div className="text-xs text-[#64748B] mt-1.5">Strict Fixed-Origin Protocol</div>
               </div>
 
               <div
-                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B]"
+                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933]"
                 style={{ animationDelay: `${2 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">EVALUATED SAMPLES</div>
@@ -2202,7 +2517,7 @@ export default function DashboardClient({
               </div>
 
               <div
-                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B]"
+                className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933]"
                 style={{ animationDelay: `${3 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">VALIDATION HORIZON</div>
@@ -2212,24 +2527,24 @@ export default function DashboardClient({
             </div>
 
             <div
-              className="soft-rise-card glass-card rounded-2xl border border-[#1E294B] overflow-hidden"
+              className="soft-rise-card glass-card rounded-2xl border border-[#222933] overflow-hidden"
               style={{ animationDelay: `${4 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
             >
-              <div className="px-5 py-4 border-b border-[#1E294B] flex items-center justify-between">
+              <div className="px-5 py-4 border-b border-[#222933] flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-white">Official Rossmann Evaluated Leaderboard</h2>
                   <p className="text-xs text-[#94A3B8]">
                     Fixed-origin multi-step benchmarking results across the 10-store cohort.
                   </p>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#5EEAD4]/10 text-[#5EEAD4] border border-[#5EEAD4]/30">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30">
                   C1 Certified
                 </span>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-[#94A3B8]">
-                  <thead className="bg-[#141D33]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#1E294B]">
+                  <thead className="bg-[#14181D]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#222933]">
                     <tr>
                       <th className="px-4 py-3">Model Architecture</th>
                       <th className="px-4 py-3">WAPE</th>
@@ -2240,23 +2555,23 @@ export default function DashboardClient({
                       <th className="px-4 py-3">Evaluation Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E294B]/60">
+                  <tbody className="divide-y divide-[#222933]/60">
                     {MODEL_LEADERBOARD.map((m) => (
                       <tr
                         key={m.model}
                         className={`transition-colors ${
-                          m.isChampion ? "bg-[#4F7CFF]/10 font-medium" : "hover:bg-[#141D33]/40"
+                          m.isChampion ? "bg-[#10B981]/10 font-medium" : "hover:bg-[#14181D]/40"
                         }`}
                       >
                         <td className="px-4 py-3 font-semibold text-white flex items-center gap-2">
                           {m.isChampion && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#5EEAD4]/20 text-[#5EEAD4] font-bold">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#34D399]/20 text-[#34D399] font-bold">
                               WINNER
                             </span>
                           )}
                           <span>{m.model}</span>
                         </td>
-                        <td className="px-4 py-3 font-bold text-[#5EEAD4]">{m.wape}</td>
+                        <td className="px-4 py-3 font-bold text-[#34D399]">{m.wape}</td>
                         <td className="px-4 py-3">{m.rmspe}</td>
                         <td className="px-4 py-3">{formatMoney(m.maeINR, 2)}</td>
                         <td className="px-4 py-3">{formatMoney(m.rmseINR, 2)}</td>
@@ -2277,17 +2592,17 @@ export default function DashboardClient({
         {activeTab === "settings" && (
           <div className="space-y-6">
             <div
-              className="soft-rise-card glass-card p-6 rounded-2xl border border-[#1E294B]"
+              className="soft-rise-card glass-card p-6 rounded-2xl border border-[#222933]"
               style={{ animationDelay: `${0 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
             >
               <h2 className="text-base font-bold text-white mb-2">Platform Preferences & Governance</h2>
               <p className="text-xs text-[#94A3B8] mb-6">Configure runtime presentation variables and review regulatory compliance disclosures.</p>
 
               <div className="space-y-4 max-w-xl">
-                <div className="p-4 rounded-xl bg-[#0B1021] border border-[#1E294B]">
+                <div className="p-4 rounded-xl bg-[#101418] border border-[#222933]">
                   <div className="text-xs font-bold text-white mb-1">Active Currency</div>
                   <div className="text-xs text-[#94A3B8] mb-3">
-                    Currently set to <strong className="text-white">{currency} ({CURRENCY_SYMBOLS[currency]})</strong>. Internal database values are canonically stored in INR. Conversions are calculated using the Reserve Bank of India (RBI) reference rate (1 USD = ₹83.25, Nov 2026).
+                    Currently set to <strong className="text-white">{currency} ({CURRENCY_SYMBOLS[currency]})</strong>. Internal database values are canonically stored in INR. Conversions are calculated using the fixed reference conversion rate (1 USD = ₹93).
                   </div>
                   <div className="flex gap-2">
                     {(["INR", "USD"] as ActiveCurrency[]).map((c) => (
@@ -2296,8 +2611,8 @@ export default function DashboardClient({
                         onClick={() => setCurrency(c)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                           currency === c
-                            ? "bg-[#4F7CFF] text-white"
-                            : "bg-[#141D33] text-[#94A3B8] border border-[#1E294B]"
+                            ? "bg-[#10B981] text-white"
+                            : "bg-[#14181D] text-[#94A3B8] border border-[#222933]"
                         }`}
                       >
                         {c} ({CURRENCY_SYMBOLS[c]})
@@ -2306,32 +2621,32 @@ export default function DashboardClient({
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#0B1021] border border-[#1E294B]">
+                <div className="p-4 rounded-xl bg-[#101418] border border-[#222933]">
                   <div className="text-xs font-bold text-white mb-1">Exchange Rate Benchmark Reference</div>
                   <div className="text-xs text-[#94A3B8] space-y-1">
                     <div><strong>Canonical Base:</strong> Indian Rupee (INR ₹)</div>
-                    <div><strong>Benchmark Standard:</strong> 1 USD = ₹83.25 INR</div>
-                    <div><strong>Reference Source:</strong> Reserve Bank of India (RBI) Reference Rate</div>
+                    <div><strong>Conversion Rate:</strong> 1 USD = ₹93 INR</div>
+                    <div><strong>Reference Source:</strong> Fixed Reference Conversion Rate</div>
                     <div><strong>Effective Date:</strong> November 2026 Reference Schedule</div>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#0B1021] border border-[#1E294B]">
+                <div className="p-4 rounded-xl bg-[#101418] border border-[#222933]">
                   <div className="text-xs font-bold text-white mb-1">Organization Database Management</div>
                   <div className="text-xs text-[#94A3B8] mb-3">
                     {dbProducts.length} physical products registered in {business.name}&apos;s database catalog.
                   </div>
                   <div className="flex items-center gap-2">
-                    <span className="text-[11px] font-mono text-[#5EEAD4] bg-[#141D33] px-2 py-1 rounded border border-[#1E294B]">
+                    <span className="text-[11px] font-mono text-[#34D399] bg-[#14181D] px-2 py-1 rounded border border-[#222933]">
                       Role: {role.toUpperCase()}
                     </span>
-                    <span className="text-[11px] font-mono text-[#94A3B8] bg-[#141D33] px-2 py-1 rounded border border-[#1E294B]">
+                    <span className="text-[11px] font-mono text-[#94A3B8] bg-[#14181D] px-2 py-1 rounded border border-[#222933]">
                       Tenant ID: {business.id.slice(0, 8)}...
                     </span>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#0B1021] border border-[#1E294B]">
+                <div className="p-4 rounded-xl bg-[#101418] border border-[#222933]">
                   <div className="text-xs font-bold text-white mb-1">Academic Project Specifications</div>
                   <div className="text-xs text-[#94A3B8] space-y-1">
                     <div><strong>Project:</strong> Retail Sales Forecasting Using Machine Learning and Time Series Models</div>

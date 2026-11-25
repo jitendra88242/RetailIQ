@@ -83,18 +83,18 @@ function LoginForm() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0F17] text-white flex flex-col justify-center items-center px-4 relative overflow-hidden font-sans">
+    <div className="min-h-screen bg-[#0C0E12] text-white flex flex-col justify-center items-center px-4 relative overflow-hidden font-sans">
       {/* Background glow effects */}
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-gradient-to-tr from-[#4F7CFF]/15 to-[#8B5CF6]/15 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-gradient-to-tr from-[#10B981]/5 to-[#059669]/5 rounded-full blur-[140px] pointer-events-none" />
 
       {/* Brand Header */}
       <div className="mb-8 text-center relative z-10">
         <Link href="/" className="inline-flex items-center gap-2 mb-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#4F7CFF] to-[#8B5CF6] flex items-center justify-center font-black text-white text-base shadow-lg shadow-[#4F7CFF]/30">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#10B981] to-[#059669] flex items-center justify-center font-black text-white text-base shadow-lg shadow-[#10B981]/20">
             R
           </div>
           <span className="text-xl font-bold tracking-tight text-white">RetailIQ</span>
-          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#4F7CFF]/20 text-[#60A5FA] border border-[#4F7CFF]/30">
+          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/25">
             SaaS
           </span>
         </Link>
@@ -103,7 +103,7 @@ function LoginForm() {
       </div>
 
       {/* Login Card */}
-      <div className="w-full max-w-md bg-[#111827]/80 backdrop-blur-xl border border-white/[0.08] rounded-2xl p-7 shadow-2xl relative z-10">
+      <div className="w-full max-w-md bg-[#14181D] backdrop-blur-xl border border-[#222933] rounded-2xl p-7 shadow-2xl relative z-10">
         {successMsg && (
           <div className="mb-5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs flex items-start gap-2">
             <svg className="w-4 h-4 shrink-0 mt-0.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -131,7 +131,7 @@ function LoginForm() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@company.com"
-              className="w-full px-3.5 py-2.5 rounded-xl bg-[#1A2234] border border-white/[0.08] text-white text-sm placeholder-[#64748B] focus:outline-none focus:border-[#4F7CFF] transition-all"
+              className="w-full px-3.5 py-2.5 rounded-xl bg-[#101418] border border-[#222933] text-white text-sm placeholder-[#64748B] focus:outline-none focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981] transition-all"
             />
           </div>
 
@@ -140,7 +140,7 @@ function LoginForm() {
               <label className="block text-xs font-medium text-[#94A3B8]">Password</label>
               <Link
                 href="/forgot-password"
-                className="text-xs text-[#60A5FA] hover:text-white transition-colors"
+                className="text-xs text-[#10B981] hover:text-white transition-colors"
               >
                 Forgot password?
               </Link>
@@ -152,7 +152,7 @@ function LoginForm() {
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="••••••••••••"
-                className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#1A2234] border border-white/[0.08] text-white text-sm placeholder-[#64748B] focus:outline-none focus:border-[#4F7CFF] transition-all"
+                className="w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#101418] border border-[#222933] text-white text-sm placeholder-[#64748B] focus:outline-none focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981] transition-all"
               />
               <button
                 type="button"
@@ -178,7 +178,7 @@ function LoginForm() {
             type="submit"
             onClick={handleLogin}
             disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl font-semibold text-xs text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] hover:brightness-110 shadow-lg shadow-[#4F7CFF]/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+            className="w-full py-2.5 px-4 rounded-xl font-semibold text-xs text-white bg-[#10B981] hover:bg-[#059669] shadow-md shadow-[#10B981]/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
           >
             {loading ? (
               <span className="inline-block w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
@@ -188,20 +188,20 @@ function LoginForm() {
           </button>
         </form>
 
-        <div className="mt-6 pt-5 border-t border-white/[0.06] text-center text-xs text-[#94A3B8] space-y-3">
+        <div className="mt-6 pt-5 border-t border-[#222933] text-center text-xs text-[#94A3B8] space-y-3">
           <p>
             Don&apos;t have an account?{' '}
-            <Link href="/signup" className="text-[#60A5FA] font-medium hover:underline">
+            <Link href="/signup" className="text-[#10B981] font-medium hover:underline">
               Create account
             </Link>
           </p>
           <div className="pt-2">
             <Link
               href="/demo"
-              className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] hover:text-white px-3 py-1.5 rounded-lg bg-white/[0.03] border border-white/[0.06] hover:border-white/10 transition-all"
+              className="inline-flex items-center gap-1.5 text-xs text-[#94A3B8] hover:text-white px-3 py-1.5 rounded-lg bg-white/[0.03] border border-[#222933] hover:border-white/10 transition-all"
             >
               <span>Explore Interactive Demo Mode</span>
-              <span className="text-[10px] text-[#5EEAD4] bg-[#5EEAD4]/10 px-1.5 py-0.5 rounded font-mono">Offline</span>
+              <span className="text-[10px] text-[#34D399] bg-[#10B981]/10 px-1.5 py-0.5 rounded font-mono">Offline</span>
             </Link>
           </div>
         </div>
@@ -212,7 +212,7 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-[#0B0F17]" />}>
+    <Suspense fallback={<div className="min-h-screen bg-[#0C0E12]" />}>
       <LoginForm />
     </Suspense>
   )

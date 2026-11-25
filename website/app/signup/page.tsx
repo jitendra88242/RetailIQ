@@ -161,16 +161,16 @@ export default function SignupPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#0B0F17] text-white flex flex-col justify-center items-center px-4 relative overflow-hidden font-sans py-12">
-      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-gradient-to-tr from-[#4F7CFF]/15 to-[#8B5CF6]/15 rounded-full blur-[120px] pointer-events-none" />
+    <div className="min-h-screen bg-[#0C0E12] text-white flex flex-col justify-center items-center px-4 relative overflow-hidden font-sans py-12">
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[300px] bg-gradient-to-tr from-[#10B981]/5 to-[#059669]/5 rounded-full blur-[140px] pointer-events-none" />
 
       <div className="mb-8 text-center relative z-10">
         <Link href="/" className="inline-flex items-center gap-2 mb-3">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#4F7CFF] to-[#8B5CF6] flex items-center justify-center font-black text-white text-base shadow-lg shadow-[#4F7CFF]/30">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-tr from-[#10B981] to-[#059669] flex items-center justify-center font-black text-white text-base shadow-lg shadow-[#10B981]/20">
             R
           </div>
           <span className="text-xl font-bold tracking-tight text-white">RetailIQ</span>
-          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#4F7CFF]/20 text-[#60A5FA] border border-[#4F7CFF]/30">
+          <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/25">
             SaaS
           </span>
         </Link>
@@ -178,7 +178,7 @@ export default function SignupPage() {
         <p className="text-xs text-[#94A3B8] mt-1">Start managing multi-tenant demand and replenishment</p>
       </div>
 
-      <div className="w-full max-w-md bg-[#111827]/80 backdrop-blur-xl border border-white/[0.08] rounded-2xl p-7 shadow-2xl relative z-10">
+      <div className="w-full max-w-md bg-[#14181D] backdrop-blur-xl border border-[#222933] rounded-2xl p-7 shadow-2xl relative z-10">
         {success ? (
           <div className="text-center py-4 space-y-4">
             <div className="w-12 h-12 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mx-auto text-xl">
@@ -189,13 +189,13 @@ export default function SignupPage() {
               We&apos;ve sent a verification link to <strong className="text-white">{submittedEmail || email}</strong>.
               Please check your inbox and click the confirmation link to activate your account.
             </p>
-            <div className="p-3 rounded-xl bg-[#1A2234] border border-white/[0.06] text-xs text-[#60A5FA]">
+            <div className="p-3 rounded-xl bg-[#101418] border border-[#222933] text-xs text-[#10B981]">
               Local Development: View incoming mail in{' '}
               <a
                 href="http://127.0.0.1:54324"
                 target="_blank"
                 rel="noreferrer"
-                className="underline font-semibold text-white hover:text-[#5EEAD4]"
+                className="underline font-semibold text-white hover:text-[#34D399]"
               >
                 Mailpit (Port 54324)
               </a>
@@ -232,8 +232,8 @@ export default function SignupPage() {
                     if (fullNameError) setFullNameError('')
                   }}
                   placeholder="Jane Doe"
-                  className={`w-full px-3.5 py-2.5 rounded-xl bg-[#1A2234] border ${
-                    fullNameError ? 'border-red-500/60 focus:border-red-500' : 'border-white/[0.08] focus:border-[#4F7CFF]'
+                  className={`w-full px-3.5 py-2.5 rounded-xl bg-[#101418] border ${
+                    fullNameError ? 'border-red-500/60 focus:border-red-500' : 'border-[#222933] focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981]'
                   } text-white text-sm placeholder-[#64748B] focus:outline-none transition-all`}
                 />
                 {fullNameError && (
@@ -255,8 +255,8 @@ export default function SignupPage() {
                   onChange={handleEmailChange}
                   onBlur={handleEmailBlur}
                   placeholder="jane@retailer.com"
-                  className={`w-full px-3.5 py-2.5 rounded-xl bg-[#1A2234] border ${
-                    emailError ? 'border-red-500/60 focus:border-red-500' : 'border-white/[0.08] focus:border-[#4F7CFF]'
+                  className={`w-full px-3.5 py-2.5 rounded-xl bg-[#101418] border ${
+                    emailError ? 'border-red-500/60 focus:border-red-500' : 'border-[#222933] focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981]'
                   } text-white text-sm placeholder-[#64748B] focus:outline-none transition-all`}
                 />
                 {emailError && (
@@ -278,8 +278,8 @@ export default function SignupPage() {
                     value={password}
                     onChange={handlePasswordChange}
                     placeholder="At least 8 characters"
-                    className={`w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#1A2234] border ${
-                      passwordError ? 'border-red-500/60 focus:border-red-500' : 'border-white/[0.08] focus:border-[#4F7CFF]'
+                    className={`w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#101418] border ${
+                      passwordError ? 'border-red-500/60 focus:border-red-500' : 'border-[#222933] focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981]'
                     } text-white text-sm placeholder-[#64748B] focus:outline-none transition-all`}
                   />
                   <button
@@ -310,7 +310,7 @@ export default function SignupPage() {
                 )}
 
                 {/* Real-time Password Requirements Checklist */}
-                <div className="mt-2.5 p-3 rounded-xl bg-[#141D33]/60 border border-white/[0.04] space-y-1.5">
+                <div className="mt-2.5 p-3 rounded-xl bg-[#101418] border border-white/[0.04] space-y-1.5">
                   <div className="text-[10px] uppercase font-semibold text-[#94A3B8] tracking-wider mb-1">
                     Password Requirements:
                   </div>
@@ -341,8 +341,8 @@ export default function SignupPage() {
                     value={confirmPassword}
                     onChange={handleConfirmChange}
                     placeholder="Repeat password"
-                    className={`w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#1A2234] border ${
-                      confirmError ? 'border-red-500/60 focus:border-red-500' : 'border-white/[0.08] focus:border-[#4F7CFF]'
+                    className={`w-full px-3.5 py-2.5 pr-10 rounded-xl bg-[#101418] border ${
+                      confirmError ? 'border-red-500/60 focus:border-red-500' : 'border-[#222933] focus:border-[#10B981] focus:ring-1 focus:ring-[#10B981]'
                     } text-white text-sm placeholder-[#64748B] focus:outline-none transition-all`}
                   />
                   <button
@@ -376,7 +376,7 @@ export default function SignupPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full py-2.5 px-4 rounded-xl font-semibold text-xs text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] hover:brightness-110 shadow-lg shadow-[#4F7CFF]/25 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+                className="w-full py-2.5 px-4 rounded-xl font-semibold text-xs text-white bg-[#10B981] hover:bg-[#059669] shadow-md shadow-[#10B981]/20 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
               >
                 {loading ? (
                   <span className="inline-block w-4 h-4 border-2 border-white/20 border-t-white rounded-full animate-spin" />
@@ -386,9 +386,9 @@ export default function SignupPage() {
               </button>
             </form>
 
-            <div className="mt-6 pt-5 border-t border-white/[0.06] text-center text-xs text-[#94A3B8]">
+            <div className="mt-6 pt-5 border-t border-[#222933] text-center text-xs text-[#94A3B8]">
               Already have an account?{' '}
-              <Link href="/login" className="text-[#60A5FA] font-medium hover:underline">
+              <Link href="/login" className="text-[#10B981] font-medium hover:underline">
                 Sign in
               </Link>
             </div>

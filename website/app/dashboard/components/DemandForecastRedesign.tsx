@@ -81,12 +81,12 @@ export default function DemandForecastRedesign({
       {/* A. PAGE HEADER                                                    */}
       {/* ----------------------------------------------------------------- */}
       <header
-        className="soft-rise-card glass-card p-5 sm:p-6 rounded-2xl border border-[#1E294B] flex flex-col md:flex-row md:items-center justify-between gap-4"
+        className="soft-rise-card glass-card p-5 sm:p-6 rounded-2xl border border-[#222933] flex flex-col md:flex-row md:items-center justify-between gap-4"
         style={{ animationDelay: "0ms" }}
       >
         <div>
           <div className="flex items-center gap-2 flex-wrap mb-1.5">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#4F7CFF]/10 text-[#4F7CFF] border border-[#4F7CFF]/30 tracking-wide uppercase">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/30 tracking-wide uppercase">
               Time-Series ML
             </span>
             <span className="text-[#64748B]">•</span>
@@ -108,10 +108,10 @@ export default function DemandForecastRedesign({
           {/* Methodology Info Button */}
           <button
             onClick={() => setShowMethodology(!showMethodology)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#141D33] text-white hover:bg-[#1E294B] border border-[#1E294B] hover:border-[#4F7CFF]/50 transition-all shadow-sm cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-white hover:bg-[#222933] border border-[#222933] hover:border-[#10B981]/50 transition-all shadow-sm cursor-pointer"
             title="Inspect validation methodology"
           >
-            <svg className="w-4 h-4 text-[#4F7CFF] fill-none stroke-current stroke-2" viewBox="0 0 24 24">
+            <svg className="w-4 h-4 text-[#10B981] fill-none stroke-current stroke-2" viewBox="0 0 24 24">
               <circle cx="12" cy="12" r="10" />
               <path d="M12 16v-4m0-4h.01" />
             </svg>
@@ -121,7 +121,7 @@ export default function DemandForecastRedesign({
           {/* Export Forecast CSV */}
           <button
             onClick={onExportForecast}
-            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] text-white hover:opacity-90 shadow-lg shadow-[#4F7CFF]/20 transition-all active:scale-[0.98] cursor-pointer"
+            className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-gradient-to-r from-[#10B981] to-[#059669] text-white hover:opacity-90 shadow-lg shadow-[#10B981]/20 transition-all active:scale-[0.98] cursor-pointer"
             title="Download active store forecast series as CSV"
           >
             <svg className="w-4 h-4 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
@@ -131,14 +131,14 @@ export default function DemandForecastRedesign({
           </button>
 
           {/* INR/USD Segmented Control */}
-          <div className="flex items-center gap-1 p-1 bg-[#0B1021] rounded-xl border border-[#1E294B]">
+          <div className="flex items-center gap-1 p-1 bg-[#101418] rounded-xl border border-[#222933]">
             {(["INR", "USD"] as ActiveCurrency[]).map((c) => (
               <button
                 key={c}
                 onClick={() => setCurrency(c)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   currency === c
-                    ? "bg-[#4F7CFF] text-white shadow-sm"
+                    ? "bg-[#10B981] text-white shadow-sm"
                     : "text-[#94A3B8] hover:text-white"
                 }`}
               >
@@ -151,10 +151,10 @@ export default function DemandForecastRedesign({
 
       {/* Expandable Methodology Explainer Panel */}
       {showMethodology && (
-        <div className="glass-card p-5 rounded-2xl border border-[#4F7CFF]/40 shadow-xl space-y-3 soft-rise-fade">
+        <div className="glass-card p-5 rounded-2xl border border-[#10B981]/40 shadow-xl space-y-3 soft-rise-fade">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-[#4F7CFF]" />
+              <span className="w-2 h-2 rounded-full bg-[#10B981]" />
               <h3 className="text-sm font-bold text-white">
                 Validation Protocol & ML Architecture Specification
               </h3>
@@ -166,14 +166,14 @@ export default function DemandForecastRedesign({
               Close ✕
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-[#94A3B8] leading-relaxed pt-2 border-t border-[#1E294B]">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs text-[#94A3B8] leading-relaxed pt-2 border-t border-[#222933]">
             <div>
               <strong className="text-white block mb-1">Public Rossmann Benchmark:</strong>
               Data is sourced from the canonical Rossmann Store Sales benchmark (sample of 1,115 German drugstores). Store IDs, store formats, and assortments reflect public dataset characteristics.
             </div>
             <div>
               <strong className="text-white block mb-1">Fixed-Origin Holdout:</strong>
-              Evaluation strictly preserves historical integrity with a fixed forecast origin at <code className="text-[#5EEAD4] bg-[#0B1021] border border-[#1E294B] px-1 py-0.5 rounded font-mono">2015-06-19</code>. No future target leakage is permitted during multi-step recursive projection.
+              Evaluation strictly preserves historical integrity with a fixed forecast origin at <code className="text-[#34D399] bg-[#101418] border border-[#222933] px-1 py-0.5 rounded font-mono">2015-06-19</code>. No future target leakage is permitted during multi-step recursive projection.
             </div>
             <div>
               <strong className="text-white block mb-1">WAPE Error Metric:</strong>
@@ -187,11 +187,11 @@ export default function DemandForecastRedesign({
       {/* B. ROSSMANN STORE SELECTOR & DATASET DISCLOSURE                   */}
       {/* ----------------------------------------------------------------- */}
       <div
-        className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B] space-y-4"
+        className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933] space-y-4"
         style={{ animationDelay: `${1 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
       >
         {/* Dataset Disclosure Banner */}
-        <div className="flex items-start sm:items-center gap-3 p-3.5 rounded-xl bg-[#4F7CFF]/10 border border-[#4F7CFF]/20 text-xs text-[#E8ECF6]">
+        <div className="flex items-start sm:items-center gap-3 p-3.5 rounded-xl bg-[#10B981]/10 border border-[#10B981]/20 text-xs text-[#E8ECF6]">
           <span className="text-base shrink-0">ℹ️</span>
           <p className="leading-relaxed">
             <strong className="text-white">Public Rossmann dataset</strong> — a representative sample of German drugstores used for rigorous machine learning evaluation. These benchmark locations are independent of your internal business stores.
@@ -209,10 +209,10 @@ export default function DemandForecastRedesign({
               value={selectedStore}
               onChange={(e) => onSelectStore(Number(e.target.value))}
               aria-label="Select Rossmann Store"
-              className="w-full bg-[#0B1021] border border-[#1E294B] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#4F7CFF] font-semibold cursor-pointer"
+              className="w-full bg-[#101418] border border-[#222933] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white focus:outline-none focus:border-[#10B981] font-semibold cursor-pointer"
             >
               {cohortStores.map((s) => (
-                <option key={s.storeId} value={s.storeId} className="bg-[#0B1021] text-white">
+                <option key={s.storeId} value={s.storeId} className="bg-[#101418] text-white">
                   Store {s.storeId} — {s.format} ({s.assortment})
                 </option>
               ))}
@@ -221,21 +221,21 @@ export default function DemandForecastRedesign({
 
           {/* Active Store Characteristics Badges */}
           <div className="lg:col-span-7 flex flex-wrap items-center gap-2.5 pt-1 lg:pt-5">
-            <div className="px-3 py-1.5 rounded-xl bg-[#0B1021] border border-[#1E294B] text-xs">
+            <div className="px-3 py-1.5 rounded-xl bg-[#101418] border border-[#222933] text-xs">
               <span className="text-[#94A3B8]">Store Format: </span>
               <strong className="text-white">{activeStoreObj.format}</strong>
             </div>
-            <div className="px-3 py-1.5 rounded-xl bg-[#0B1021] border border-[#1E294B] text-xs">
+            <div className="px-3 py-1.5 rounded-xl bg-[#101418] border border-[#222933] text-xs">
               <span className="text-[#94A3B8]">Assortment Tier: </span>
               <strong className="text-white">{activeStoreObj.assortment}</strong>
             </div>
-            <div className="px-3 py-1.5 rounded-xl bg-[#0B1021] border border-[#1E294B] text-xs">
+            <div className="px-3 py-1.5 rounded-xl bg-[#101418] border border-[#222933] text-xs">
               <span className="text-[#94A3B8]">Cohort Daily Mean: </span>
-              <strong className="text-[#5EEAD4]">{formatMoney(activeStoreObj.avgDailySalesINR)}</strong>
+              <strong className="text-[#34D399]">{formatMoney(activeStoreObj.avgDailySalesINR)}</strong>
             </div>
-            <div className="px-3 py-1.5 rounded-xl bg-[#0B1021] border border-[#1E294B] text-xs">
+            <div className="px-3 py-1.5 rounded-xl bg-[#101418] border border-[#222933] text-xs">
               <span className="text-[#94A3B8]">Days Evaluated: </span>
-              <strong className="text-[#5EEAD4]">{activeStoreObj.daysOpen} Open Days</strong>
+              <strong className="text-[#34D399]">{activeStoreObj.daysOpen} Open Days</strong>
             </div>
           </div>
         </div>
@@ -245,7 +245,7 @@ export default function DemandForecastRedesign({
       {/* C. FORECAST CONTROLS (HORIZONTAL SEGMENTED CONTROLS)              */}
       {/* ----------------------------------------------------------------- */}
       <div
-        className="soft-rise-card glass-card p-4 sm:p-5 rounded-2xl border border-[#1E294B] flex flex-col md:flex-row md:items-center justify-between gap-4"
+        className="soft-rise-card glass-card p-4 sm:p-5 rounded-2xl border border-[#222933] flex flex-col md:flex-row md:items-center justify-between gap-4"
         style={{ animationDelay: `${2 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
       >
         <div className="flex flex-wrap items-center gap-4 sm:gap-6">
@@ -254,14 +254,14 @@ export default function DemandForecastRedesign({
             <span className="block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
               Forecast Horizon
             </span>
-            <div className="flex items-center gap-1 p-1 bg-[#0B1021] rounded-xl border border-[#1E294B]">
+            <div className="flex items-center gap-1 p-1 bg-[#101418] rounded-xl border border-[#222933]">
               {([7, 14, 28, 42] as ForecastHorizon[]).map((h) => (
                 <button
                   key={h}
                   onClick={() => onChangeHorizon(h)}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     forecastHorizon === h
-                      ? "bg-[#4F7CFF] text-white shadow-sm"
+                      ? "bg-[#10B981] text-white shadow-sm"
                       : "text-[#94A3B8] hover:text-white"
                   }`}
                 >
@@ -276,14 +276,14 @@ export default function DemandForecastRedesign({
             <span className="block text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
               Historical Lookback
             </span>
-            <div className="flex items-center gap-1 p-1 bg-[#0B1021] rounded-xl border border-[#1E294B]">
+            <div className="flex items-center gap-1 p-1 bg-[#101418] rounded-xl border border-[#222933]">
               {([14, 28, 42] as HistoryWindow[]).map((hw) => (
                 <button
                   key={hw}
                   onClick={() => onChangeHistoryWindow(hw)}
                   className={`px-3 py-1 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                     historyWindow === hw
-                      ? "bg-[#4F7CFF] text-white shadow-sm"
+                      ? "bg-[#10B981] text-white shadow-sm"
                       : "text-[#94A3B8] hover:text-white"
                   }`}
                 >
@@ -300,7 +300,7 @@ export default function DemandForecastRedesign({
                 type="checkbox"
                 checked={showValidationActuals}
                 onChange={(e) => onToggleValidationActuals(e.target.checked)}
-                className="w-4 h-4 rounded border-[#1E294B] bg-[#0B1021] text-[#4F7CFF] focus:ring-[#4F7CFF] cursor-pointer"
+                className="w-4 h-4 rounded border-[#222933] bg-[#101418] text-[#10B981] focus:ring-[#10B981] cursor-pointer"
               />
               <span>Compare Holdout Ground Truth</span>
             </label>
@@ -308,7 +308,7 @@ export default function DemandForecastRedesign({
         </div>
 
         <div className="text-xs text-[#94A3B8] text-right hidden lg:block">
-          Origin: <code className="bg-[#0B1021] text-[#5EEAD4] font-mono px-1.5 py-0.5 rounded border border-[#1E294B]">2015-06-19</code>
+          Origin: <code className="bg-[#101418] text-[#34D399] font-mono px-1.5 py-0.5 rounded border border-[#222933]">2015-06-19</code>
         </div>
       </div>
 
@@ -318,7 +318,7 @@ export default function DemandForecastRedesign({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
         {/* KPI 1: Horizon Projected Sales */}
         <div
-          className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B] flex flex-col justify-between"
+          className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933] flex flex-col justify-between"
           style={{ animationDelay: `${3 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
         >
           <div>
@@ -329,14 +329,14 @@ export default function DemandForecastRedesign({
               {formatMoney(forecastMetrics.totalProjectedINR)}
             </div>
           </div>
-          <div className="text-xs text-[#5EEAD4] font-semibold mt-3 pt-3 border-t border-[#1E294B]">
+          <div className="text-xs text-[#34D399] font-semibold mt-3 pt-3 border-t border-[#222933]">
             Over {forecastHorizon} calendar days ({forecastMetrics.openDays} open)
           </div>
         </div>
 
         {/* KPI 2: Predicted Daily Mean */}
         <div
-          className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B] flex flex-col justify-between"
+          className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933] flex flex-col justify-between"
           style={{ animationDelay: `${4 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
         >
           <div>
@@ -351,18 +351,18 @@ export default function DemandForecastRedesign({
                 ⓘ
               </span>
             </div>
-            <div className="text-2xl font-extrabold text-[#5EEAD4] tracking-tight">
+            <div className="text-2xl font-extrabold text-[#34D399] tracking-tight">
               {formatMoney(forecastMetrics.dailyAvgINR)} <span className="text-sm font-normal text-[#94A3B8]">/ day</span>
             </div>
           </div>
-          <div className="text-xs text-[#94A3B8] mt-3 pt-3 border-t border-[#1E294B]">
+          <div className="text-xs text-[#94A3B8] mt-3 pt-3 border-t border-[#222933]">
             Open trading days only
           </div>
         </div>
 
         {/* KPI 3: Recursive Model WAPE (Error Metric) */}
         <div
-          className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B] flex flex-col justify-between"
+          className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933] flex flex-col justify-between"
           style={{ animationDelay: `${5 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
         >
           <div>
@@ -381,14 +381,14 @@ export default function DemandForecastRedesign({
               {forecastMetrics.wapePct}%
             </div>
           </div>
-          <div className="text-xs text-[#94A3B8] mt-3 pt-3 border-t border-[#1E294B]">
+          <div className="text-xs text-[#94A3B8] mt-3 pt-3 border-t border-[#222933]">
             Store {selectedStore} holdout error metric
           </div>
         </div>
 
         {/* KPI 4: Validation Protocol */}
         <div
-          className="soft-rise-card glass-card p-5 rounded-2xl border border-[#1E294B] flex flex-col justify-between"
+          className="soft-rise-card glass-card p-5 rounded-2xl border border-[#222933] flex flex-col justify-between"
           style={{ animationDelay: `${6 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
         >
           <div>
@@ -396,11 +396,11 @@ export default function DemandForecastRedesign({
               Validation Protocol
             </span>
             <div className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#5EEAD4] animate-pulse" />
+              <span className="w-2.5 h-2.5 rounded-full bg-[#34D399] animate-pulse" />
               Fixed-Origin Autonomous
             </div>
           </div>
-          <div className="text-xs text-[#5EEAD4] font-semibold mt-3 pt-3 border-t border-[#1E294B]">
+          <div className="text-xs text-[#34D399] font-semibold mt-3 pt-3 border-t border-[#222933]">
             0.00% Future Target Leakage
           </div>
         </div>
@@ -410,7 +410,7 @@ export default function DemandForecastRedesign({
       {/* E. FORECAST CHART — HIGH QUALITY REDESIGNED VISUALIZATION         */}
       {/* ----------------------------------------------------------------- */}
       <div
-        className="soft-rise-card glass-card p-5 sm:p-6 rounded-2xl border border-[#1E294B]"
+        className="soft-rise-card glass-card p-5 sm:p-6 rounded-2xl border border-[#222933]"
         style={{ animationDelay: `${7 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
@@ -419,7 +419,7 @@ export default function DemandForecastRedesign({
               <h2 className="text-base sm:text-lg font-bold text-white">
                 Time-Series Demand Forecast (Store {selectedStore} • {activeStoreObj.format})
               </h2>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#4F7CFF]/10 text-[#4F7CFF] border border-[#4F7CFF]/30">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/30">
                 HistGradientBoosting Recursive
               </span>
             </div>
@@ -431,14 +431,14 @@ export default function DemandForecastRedesign({
           {/* Compact Legend */}
           <div className="flex items-center gap-3 text-xs flex-wrap">
             <span className="flex items-center gap-1.5 text-white font-semibold">
-              <span className="w-3 h-3 bg-[#4F7CFF] rounded-xs" /> Historical Actual
+              <span className="w-3 h-3 bg-[#10B981] rounded-xs" /> Historical Actual
             </span>
             <span className="flex items-center gap-1.5 text-[#A78BFA] font-semibold">
-              <span className="w-3 h-3 bg-[#8B5CF6]/40 border border-[#8B5CF6] rounded-xs" /> Recursive Forecast
+              <span className="w-3 h-3 bg-[#059669]/40 border border-[#059669] rounded-xs" /> Recursive Forecast
             </span>
             {showValidationActuals && (
-              <span className="flex items-center gap-1.5 text-[#5EEAD4] font-medium">
-                <span className="w-3.5 h-0.5 border-t-2 border-dotted border-[#5EEAD4]" /> Holdout Actual
+              <span className="flex items-center gap-1.5 text-[#34D399] font-medium">
+                <span className="w-3.5 h-0.5 border-t-2 border-dotted border-[#34D399]" /> Holdout Actual
               </span>
             )}
             <span className="flex items-center gap-1 text-[#FBBF24] font-medium">
@@ -473,7 +473,7 @@ export default function DemandForecastRedesign({
                         y1={yPos}
                         x2="990"
                         y2={yPos}
-                        stroke="#1E294B"
+                        stroke="#222933"
                         strokeWidth="1.2"
                       />
                       <text
@@ -491,7 +491,7 @@ export default function DemandForecastRedesign({
                 })}
 
                 {/* Baseline zero line */}
-                <line x1="65" y1="225" x2="990" y2="225" stroke="#1E294B" strokeWidth="1.5" />
+                <line x1="65" y1="225" x2="990" y2="225" stroke="#222933" strokeWidth="1.5" />
 
                 {(() => {
                   const availableWidth = 925;
@@ -518,7 +518,7 @@ export default function DemandForecastRedesign({
                         y="25"
                         width={990 - originX}
                         height="200"
-                        fill="#4F7CFF"
+                        fill="#10B981"
                         fillOpacity="0.04"
                       />
 
@@ -528,7 +528,7 @@ export default function DemandForecastRedesign({
                         y1="18"
                         x2={originX}
                         y2="225"
-                        stroke="#5EEAD4"
+                        stroke="#34D399"
                         strokeWidth="1.5"
                         strokeDasharray="4 3"
                       />
@@ -536,7 +536,7 @@ export default function DemandForecastRedesign({
                         x={originX}
                         y="14"
                         textAnchor="middle"
-                        fill="#5EEAD4"
+                        fill="#34D399"
                         fontSize="10"
                         fontWeight="bold"
                       >
@@ -591,7 +591,7 @@ export default function DemandForecastRedesign({
                                 height={barHeight}
                                 rx="2.5"
                                 ry="2.5"
-                                fill="#4F7CFF"
+                                fill="#10B981"
                                 className="soft-rise-bar group-hover:opacity-85 transition-opacity"
                                 style={{
                                   animationDelay: `${idx * ANIMATION_TIMINGS.barStaggerMs}ms`,
@@ -657,7 +657,7 @@ export default function DemandForecastRedesign({
                                 height={barHeight}
                                 rx="2.5"
                                 ry="2.5"
-                                fill="#8B5CF6"
+                                fill="#059669"
                                 fillOpacity="0.45"
                                 stroke="#A78BFA"
                                 strokeWidth="1"
@@ -681,7 +681,7 @@ export default function DemandForecastRedesign({
                       {showValidationActuals && holdoutPoints && (
                         <polyline
                           fill="none"
-                          stroke="#5EEAD4"
+                          stroke="#34D399"
                           strokeWidth="2"
                           strokeDasharray="3 3"
                           points={holdoutPoints}
@@ -694,7 +694,7 @@ export default function DemandForecastRedesign({
             </div>
 
             {/* X-Axis Date Labels */}
-            <div className="flex justify-between pl-16 pr-2 text-[10px] sm:text-xs text-[#64748B] font-medium pt-2 border-t border-[#1E294B]">
+            <div className="flex justify-between pl-16 pr-2 text-[10px] sm:text-xs text-[#64748B] font-medium pt-2 border-t border-[#222933]">
               {totalPoints > 0 &&
                 [
                   0,
@@ -716,7 +716,7 @@ export default function DemandForecastRedesign({
 
             {/* Interactive Hover Tooltip Box */}
             {hoveredPoint && (
-              <div className="absolute top-2 right-4 bg-[#0B1021]/95 border border-[#1E294B] shadow-2xl rounded-xl p-3.5 text-xs z-20 pointer-events-none transition-all space-y-1.5 backdrop-blur-md">
+              <div className="absolute top-2 right-4 bg-[#101418]/95 border border-[#222933] shadow-2xl rounded-xl p-3.5 text-xs z-20 pointer-events-none transition-all space-y-1.5 backdrop-blur-md">
                 <div className="flex items-center justify-between gap-4">
                   <span className="font-bold text-white">
                     {hoveredPoint.date} ({hoveredPoint.dow})
@@ -724,8 +724,8 @@ export default function DemandForecastRedesign({
                   <span
                     className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
                       hoveredPoint.isHistory
-                        ? "bg-[#4F7CFF]/20 text-[#4F7CFF]"
-                        : "bg-[#8B5CF6]/20 text-[#A78BFA]"
+                        ? "bg-[#10B981]/20 text-[#10B981]"
+                        : "bg-[#059669]/20 text-[#A78BFA]"
                     }`}
                   >
                     {hoveredPoint.isHistory ? "Historical Actual" : "Recursive Prediction"}
@@ -733,7 +733,7 @@ export default function DemandForecastRedesign({
                 </div>
 
                 {hoveredPoint.isHistory ? (
-                  <div className="font-extrabold text-[#5EEAD4] text-sm">
+                  <div className="font-extrabold text-[#34D399] text-sm">
                     Sales: {formatMoney(hoveredPoint.actualSalesINR)}
                   </div>
                 ) : (
@@ -759,7 +759,7 @@ export default function DemandForecastRedesign({
                   </>
                 )}
 
-                <div className="text-[10px] text-[#64748B] pt-1.5 border-t border-[#1E294B]">
+                <div className="text-[10px] text-[#64748B] pt-1.5 border-t border-[#222933]">
                   {hoveredPoint.open === 0
                     ? "Store Closed (Sunday / Holiday)"
                     : hoveredPoint.promo === 1
@@ -772,10 +772,10 @@ export default function DemandForecastRedesign({
         )}
 
         {/* Footer info */}
-        <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-[#64748B] mt-4 pt-3 border-t border-[#1E294B] gap-2">
+        <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-[#64748B] mt-4 pt-3 border-t border-[#222933] gap-2">
           <div>
             Evaluated on <strong>Rossmann Cohort Store {selectedStore}</strong>. Holdout origin:{" "}
-            <code className="text-[#5EEAD4] bg-[#0B1021] px-1.5 py-0.5 rounded border border-[#1E294B]">
+            <code className="text-[#34D399] bg-[#101418] px-1.5 py-0.5 rounded border border-[#222933]">
               2015-06-19
             </code>
           </div>

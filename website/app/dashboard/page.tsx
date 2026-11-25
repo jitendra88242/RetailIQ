@@ -63,9 +63,9 @@ async function DashboardData({
 
 function DashboardSkeleton() {
   return (
-    <div className="min-h-screen bg-[#080D1B] flex items-center justify-center text-white">
+    <div className="min-h-screen bg-[#0C0E12] flex items-center justify-center text-white">
       <div className="flex flex-col items-center gap-3">
-        <div className="w-8 h-8 rounded-full border-2 border-[#5EEAD4] border-t-transparent animate-spin" />
+        <div className="w-8 h-8 rounded-full border-2 border-[#34D399] border-t-transparent animate-spin" />
         <span className="text-xs font-semibold text-[#94A3B8]">Loading workspace...</span>
       </div>
     </div>

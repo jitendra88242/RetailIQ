@@ -804,7 +804,7 @@ export default function DemoDashboardPage() {
   const recommendedPO = Math.round(simDemand * 14); // units
 
   return (
-    <div className="min-h-screen bg-[#080D1B] text-[#F8FAFC] flex flex-col antialiased selection:bg-[#4F7CFF] selection:text-white">
+    <div className="min-h-screen bg-[#0C0E12] text-[#F8FAFC] flex flex-col antialiased selection:bg-[#10B981] selection:text-white">
       {/* ------------------------------------------------------------- */}
       {/* PROMINENT DEMO BANNER */}
       {/* ------------------------------------------------------------- */}
@@ -836,15 +836,15 @@ export default function DemoDashboardPage() {
       {/* ------------------------------------------------------------- */}
       {/* SIDEBAR NAVIGATION */}
       {/* ------------------------------------------------------------- */}
-      <aside className="w-full md:w-64 bg-[#0B1021] border-r border-[#1E294B] flex flex-col shrink-0 md:h-screen md:sticky md:top-0 z-30">
-        <div className="p-5 border-b border-[#1E294B] flex items-center justify-between">
+      <aside className="w-full md:w-64 bg-[#101418] border-r border-[#222933] flex flex-col shrink-0 md:h-screen md:sticky md:top-0 z-30">
+        <div className="p-5 border-b border-[#222933] flex items-center justify-between">
           <Link href="/" className="flex items-center gap-2 group">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#4F7CFF] to-[#8B5CF6] flex items-center justify-center font-black text-white text-base shadow-lg shadow-[#4F7CFF]/20 group-hover:scale-105 transition-transform">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-tr from-[#10B981] to-[#059669] flex items-center justify-center font-black text-white text-base shadow-lg shadow-[#10B981]/20 group-hover:scale-105 transition-transform">
               R
             </div>
             <div>
               <span className="font-extrabold text-base tracking-tight text-white block leading-none">
-                Retail<span className="text-[#5EEAD4]">IQ</span>
+                Retail<span className="text-[#34D399]">IQ</span>
               </span>
               <span className="text-[10px] text-[#64748B] font-medium tracking-wide">
                 Enterprise Autonomous
@@ -854,7 +854,7 @@ export default function DemoDashboardPage() {
 
           <button
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="md:hidden p-2 rounded-lg bg-[#141D33] text-[#94A3B8] hover:text-white"
+            className="md:hidden p-2 rounded-lg bg-[#14181D] text-[#94A3B8] hover:text-white"
             aria-label="Toggle Navigation Menu"
           >
             <svg className="w-5 h-5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
@@ -869,7 +869,7 @@ export default function DemoDashboardPage() {
           <div>
             <Link
               href="/"
-              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#141D33]/40 hover:bg-[#141D33] border border-[#1E294B] transition-all group"
+              className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-[#94A3B8] hover:text-white bg-[#14181D]/40 hover:bg-[#14181D] border border-[#222933] transition-all group"
             >
               <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
                 <path d="M19 12H5M12 19l-7-7 7-7" />
@@ -879,12 +879,12 @@ export default function DemoDashboardPage() {
           </div>
 
           {/* Global Currency Selector (INR & USD Supported) */}
-          <div className="mb-6 p-3 rounded-xl bg-[#141D33]/60 border border-[#1E294B]">
+          <div className="mb-6 p-3 rounded-xl bg-[#14181D]/60 border border-[#222933]">
             <div className="flex items-center justify-between mb-2">
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#94A3B8]">
                 Display Currency
               </span>
-              <span className="text-[10px] text-[#5EEAD4] font-medium">RBI Benchmark</span>
+              <span className="text-[10px] text-[#34D399] font-medium">Fixed Reference</span>
             </div>
             <div className="grid grid-cols-2 gap-2">
               {(["INR", "USD"] as ActiveCurrency[]).map((c) => (
@@ -893,8 +893,8 @@ export default function DemoDashboardPage() {
                   onClick={() => setCurrency(c)}
                   className={`py-1.5 rounded-lg text-xs font-bold transition-all ${
                     currency === c
-                      ? "bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] text-white shadow-sm shadow-[#4F7CFF]/30"
-                      : "bg-[#0B1021] text-[#94A3B8] hover:text-white border border-[#1E294B]"
+                      ? "bg-gradient-to-r from-[#10B981] to-[#059669] text-white shadow-sm shadow-[#10B981]/30"
+                      : "bg-[#101418] text-[#94A3B8] hover:text-white border border-[#222933]"
                   }`}
                 >
                   {c} ({CURRENCY_SYMBOLS[c]})
@@ -902,7 +902,7 @@ export default function DemoDashboardPage() {
               ))}
             </div>
             <div className="text-[10px] text-[#64748B] mt-2 text-center">
-              1 USD = ₹83.25 INR (RBI Reference)
+              1 USD = ₹93 INR (Fixed Reference)
             </div>
           </div>
 
@@ -932,13 +932,13 @@ export default function DemoDashboardPage() {
                   }}
                   className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition-all ${
                     isActive
-                      ? "bg-gradient-to-r from-[#4F7CFF]/20 to-[#8B5CF6]/20 text-white border border-[#4F7CFF]/40 shadow-sm"
-                      : "text-[#94A3B8] hover:text-white hover:bg-[#141D33]/60"
+                      ? "bg-gradient-to-r from-[#10B981]/20 to-[#059669]/20 text-white border border-[#10B981]/40 shadow-sm"
+                      : "text-[#94A3B8] hover:text-white hover:bg-[#14181D]/60"
                   }`}
                 >
                   <svg
                     className={`w-4 h-4 shrink-0 fill-none stroke-current stroke-2 ${
-                      isActive ? "text-[#5EEAD4]" : "text-[#64748B]"
+                      isActive ? "text-[#34D399]" : "text-[#64748B]"
                     }`}
                     viewBox="0 0 24 24"
                   >
@@ -952,12 +952,12 @@ export default function DemoDashboardPage() {
         </div>
 
         {/* Sidebar Footer: RetailIQ SaaS Core Status */}
-        <div className="p-4 border-t border-[#1E294B] bg-[#0B1021]">
-          <div className="p-3 rounded-xl bg-[#141D33]/60 border border-[#1E294B]">
+        <div className="p-4 border-t border-[#222933] bg-[#101418]">
+          <div className="p-3 rounded-xl bg-[#14181D]/60 border border-[#222933]">
             <div className="flex items-center justify-between mb-1.5">
               <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">System Core</span>
-              <span className="flex items-center gap-1 text-[10px] text-[#5EEAD4] font-semibold">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#5EEAD4] animate-pulse" />
+              <span className="flex items-center gap-1 text-[10px] text-[#34D399] font-semibold">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#34D399] animate-pulse" />
                 Active
               </span>
             </div>
@@ -974,10 +974,10 @@ export default function DemoDashboardPage() {
       {/* ------------------------------------------------------------- */}
       <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-7xl w-full mx-auto space-y-6 overflow-x-hidden">
         {/* Top Header Bar */}
-        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#1E294B]">
+        <header className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[#222933]">
           <div>
             <div className="flex items-center gap-2">
-              <span className="text-xs font-bold uppercase tracking-widest text-[#5EEAD4]">
+              <span className="text-xs font-bold uppercase tracking-widest text-[#34D399]">
                 Enterprise Suite
               </span>
               <span className="text-xs text-[#64748B]">•</span>
@@ -1011,7 +1011,7 @@ export default function DemoDashboardPage() {
           <div className="flex items-center gap-2.5">
             <button
               onClick={handleExportDashboardSummary}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#141D33] text-[#94A3B8] hover:text-white border border-[#1E294B] hover:border-[#4F7CFF] transition-all"
+              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white border border-[#222933] hover:border-[#10B981] transition-all"
               title="Download executive KPI report as CSV"
             >
               <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
@@ -1021,14 +1021,14 @@ export default function DemoDashboardPage() {
             </button>
 
             {/* Currency Pill */}
-            <div className="flex items-center gap-1 p-1 bg-[#141D33] rounded-xl border border-[#1E294B]">
+            <div className="flex items-center gap-1 p-1 bg-[#14181D] rounded-xl border border-[#222933]">
               {(["INR", "USD"] as ActiveCurrency[]).map((c) => (
                 <button
                   key={c}
                   onClick={() => setCurrency(c)}
                   className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
                     currency === c
-                      ? "bg-[#4F7CFF] text-white"
+                      ? "bg-[#10B981] text-white"
                       : "text-[#94A3B8] hover:text-white"
                   }`}
                 >
@@ -1046,7 +1046,7 @@ export default function DemoDashboardPage() {
           <div className="space-y-6">
             {/* KPI Cards Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B] relative overflow-hidden">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933] relative overflow-hidden">
                 <div className="flex items-center justify-between text-xs text-[#94A3B8] font-semibold mb-2">
                   <span>1. TOTAL EVALUATED REVENUE</span>
                   <span className="text-[10px] text-[#A5B4FC] font-bold">[DEMO]</span>
@@ -1054,13 +1054,13 @@ export default function DemoDashboardPage() {
                 <div className="text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
                   {formatMoney(64026058.4)}
                 </div>
-                <div className="flex items-center gap-1.5 mt-2.5 text-xs text-[#5EEAD4] font-semibold">
+                <div className="flex items-center gap-1.5 mt-2.5 text-xs text-[#34D399] font-semibold">
                   <span>▲ +7.6%</span>
                   <span className="text-[#64748B] font-normal">vs prior period</span>
                 </div>
               </div>
 
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B] relative overflow-hidden">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933] relative overflow-hidden">
                 <div className="flex items-center justify-between text-xs text-[#94A3B8] font-semibold mb-2">
                   <span>2. TOTAL UNITS SOLD</span>
                   <span className="text-[10px] text-[#A5B4FC] font-bold">[DEMO]</span>
@@ -1068,16 +1068,16 @@ export default function DemoDashboardPage() {
                 <div className="text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
                   10,486 <span className="text-sm font-normal text-[#94A3B8]">Units</span>
                 </div>
-                <div className="flex items-center gap-1.5 mt-2.5 text-xs text-[#5EEAD4] font-semibold">
+                <div className="flex items-center gap-1.5 mt-2.5 text-xs text-[#34D399] font-semibold">
                   <span>▲ +6.9%</span>
                   <span className="text-[#64748B] font-normal">vs prior period</span>
                 </div>
               </div>
 
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B] relative overflow-hidden">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933] relative overflow-hidden">
                 <div className="flex items-center justify-between text-xs text-[#94A3B8] font-semibold mb-2">
                   <span>3. EXPECTED DEMAND (14D)</span>
-                  <span className="text-[10px] text-[#5EEAD4] font-bold">[PROJECTED]</span>
+                  <span className="text-[10px] text-[#34D399] font-bold">[PROJECTED]</span>
                 </div>
                 <div className="text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
                   1,800 <span className="text-sm font-normal text-[#94A3B8]">Units</span>
@@ -1087,7 +1087,7 @@ export default function DemoDashboardPage() {
                 </div>
               </div>
 
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B] relative overflow-hidden">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933] relative overflow-hidden">
                 <div className="flex items-center justify-between text-xs text-[#94A3B8] font-semibold mb-2">
                   <span>4. REPLENISHMENT ALERT</span>
                   <span className="text-[10px] text-[#FBBF24] font-bold">[INVENTORY]</span>
@@ -1095,8 +1095,8 @@ export default function DemoDashboardPage() {
                 <div className="text-2xl lg:text-3xl font-extrabold text-white tracking-tight">
                   0 <span className="text-sm font-normal text-[#94A3B8]">SKUs</span>
                 </div>
-                <div className="flex items-center gap-1.5 mt-2.5 text-xs text-[#5EEAD4] font-semibold">
-                  <span className="px-2 py-0.5 rounded-full bg-[#5EEAD4]/15 border border-[#5EEAD4]/30">
+                <div className="flex items-center gap-1.5 mt-2.5 text-xs text-[#34D399] font-semibold">
+                  <span className="px-2 py-0.5 rounded-full bg-[#34D399]/15 border border-[#34D399]/30">
                     Healthy
                   </span>
                   <span className="text-[#64748B] font-normal">All buffers optimal</span>
@@ -1106,13 +1106,13 @@ export default function DemoDashboardPage() {
 
             {/* Charts Row: Historical Sales Trend + Top Selling Products */}
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-              <div className="lg:col-span-7 glass-card p-5 sm:p-6 rounded-2xl border border-[#1E294B]">
+              <div className="lg:col-span-7 glass-card p-5 sm:p-6 rounded-2xl border border-[#222933]">
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <h2 className="text-base font-bold text-white">Historical Sales & Velocity Trend</h2>
                     <p className="text-xs text-[#94A3B8]">Daily net revenue and 7-day rolling moving average across last 30 days.</p>
                   </div>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#141D33] text-[#A5B4FC] border border-[#1E294B]">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#14181D] text-[#A5B4FC] border border-[#222933]">
                     Demo Transactions
                   </span>
                 </div>
@@ -1121,13 +1121,13 @@ export default function DemoDashboardPage() {
                   <svg className="w-full h-full overflow-visible" viewBox="0 0 500 200" preserveAspectRatio="none">
                     <defs>
                       <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#4F7CFF" stopOpacity="0.4" />
-                        <stop offset="100%" stopColor="#4F7CFF" stopOpacity="0.0" />
+                        <stop offset="0%" stopColor="#10B981" stopOpacity="0.4" />
+                        <stop offset="100%" stopColor="#10B981" stopOpacity="0.0" />
                       </linearGradient>
                     </defs>
 
                     {[40, 80, 120, 160].map((y) => (
-                      <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="#1E294B" strokeWidth="1" strokeDasharray="3 3" />
+                      <line key={y} x1="0" y1={y} x2="500" y2={y} stroke="#222933" strokeWidth="1" strokeDasharray="3 3" />
                     ))}
 
                     <polygon
@@ -1139,7 +1139,7 @@ export default function DemoDashboardPage() {
 
                     <polyline
                       fill="none"
-                      stroke="#4F7CFF"
+                      stroke="#10B981"
                       strokeWidth="2.5"
                       points={HISTORICAL_SALES_TREND.map(
                         (d, idx) => `${(idx / 29) * 500},${200 - (d.salesINR / 1200000) * 180}`
@@ -1148,7 +1148,7 @@ export default function DemoDashboardPage() {
 
                     <polyline
                       fill="none"
-                      stroke="#5EEAD4"
+                      stroke="#34D399"
                       strokeWidth="2"
                       strokeDasharray="4 4"
                       points={HISTORICAL_SALES_TREND.map(
@@ -1158,13 +1158,13 @@ export default function DemoDashboardPage() {
                   </svg>
                 </div>
 
-                <div className="flex items-center justify-between text-xs text-[#94A3B8] mt-4 pt-3 border-t border-[#1E294B]/60">
+                <div className="flex items-center justify-between text-xs text-[#94A3B8] mt-4 pt-3 border-t border-[#222933]/60">
                   <div className="flex items-center gap-4">
                     <span className="flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-[#4F7CFF]" /> Daily Sales ({currency})
+                      <span className="w-3 h-0.5 bg-[#10B981]" /> Daily Sales ({currency})
                     </span>
                     <span className="flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 border-t border-dashed border-[#5EEAD4]" /> 7D Moving Avg
+                      <span className="w-3 h-0.5 border-t border-dashed border-[#34D399]" /> 7D Moving Avg
                     </span>
                   </div>
                   <span className="text-[11px] text-[#64748B]">Zero points indicate Sunday closures</span>
@@ -1172,13 +1172,13 @@ export default function DemoDashboardPage() {
               </div>
 
               {/* Top Selling Products */}
-              <div className="lg:col-span-5 glass-card p-5 sm:p-6 rounded-2xl border border-[#1E294B]">
+              <div className="lg:col-span-5 glass-card p-5 sm:p-6 rounded-2xl border border-[#222933]">
                 <div className="flex items-center justify-between mb-4">
                   <div>
                     <h2 className="text-base font-bold text-white">5. Top Selling Products</h2>
                     <p className="text-xs text-[#94A3B8]">Ranked by total revenue and unit volume.</p>
                   </div>
-                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#141D33] text-[#A5B4FC] border border-[#1E294B]">
+                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded bg-[#14181D] text-[#A5B4FC] border border-[#222933]">
                     Catalog Scope
                   </span>
                 </div>
@@ -1200,9 +1200,9 @@ export default function DemoDashboardPage() {
                           {formatMoney(p.revINR)} <span className="text-[10px] text-[#64748B]">({p.units} units)</span>
                         </span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-[#141D33] overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-[#14181D] overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6]"
+                          className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#059669]"
                           style={{ width: `${p.pct}%` }}
                         />
                       </div>
@@ -1213,12 +1213,12 @@ export default function DemoDashboardPage() {
             </div>
 
             {/* Authenticated Rossmann Store Performance Section */}
-            <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[#1E294B]">
+            <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[#222933]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-lg font-bold text-white">🏬 Authenticated Rossmann Store Performance</h2>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#5EEAD4]/10 text-[#5EEAD4] border border-[#5EEAD4]/30">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30">
                       Real Evaluation Cohort
                     </span>
                   </div>
@@ -1228,13 +1228,13 @@ export default function DemoDashboardPage() {
                 </div>
 
                 <div className="flex items-center gap-3 text-xs">
-                  <div className="p-2 rounded-lg bg-[#0B1021] border border-[#1E294B]">
+                  <div className="p-2 rounded-lg bg-[#101418] border border-[#222933]">
                     <span className="text-[#64748B]">Cohort Daily Mean: </span>
                     <strong className="text-white">{formatMoney(617490.5)}</strong>
                   </div>
-                  <div className="p-2 rounded-lg bg-[#0B1021] border border-[#1E294B]">
+                  <div className="p-2 rounded-lg bg-[#101418] border border-[#222933]">
                     <span className="text-[#64748B]">Target Leakage: </span>
-                    <strong className="text-[#5EEAD4]">0.00%</strong>
+                    <strong className="text-[#34D399]">0.00%</strong>
                   </div>
                 </div>
               </div>
@@ -1242,7 +1242,7 @@ export default function DemoDashboardPage() {
               {/* Cohort Table */}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-[#94A3B8]">
-                  <thead className="bg-[#141D33]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#1E294B]">
+                  <thead className="bg-[#14181D]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#222933]">
                     <tr>
                       <th className="px-4 py-3">Store ID</th>
                       <th className="px-4 py-3">Store Format</th>
@@ -1253,17 +1253,17 @@ export default function DemoDashboardPage() {
                       <th className="px-4 py-3">Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E294B]/60">
+                  <tbody className="divide-y divide-[#222933]/60">
                     {COHORT_STORES.map((s) => (
-                      <tr key={s.storeId} className="hover:bg-[#141D33]/40 transition-colors">
+                      <tr key={s.storeId} className="hover:bg-[#14181D]/40 transition-colors">
                         <td className="px-4 py-3 font-mono font-bold text-[#A5B4FC]">Store {s.storeId}</td>
                         <td className="px-4 py-3 font-semibold text-white">{s.format}</td>
                         <td className="px-4 py-3">{s.assortment}</td>
-                        <td className="px-4 py-3 font-bold text-[#5EEAD4]">{formatMoney(s.avgDailySalesINR)}</td>
+                        <td className="px-4 py-3 font-bold text-[#34D399]">{formatMoney(s.avgDailySalesINR)}</td>
                         <td className="px-4 py-3">{s.totalCustomers.toLocaleString()}</td>
                         <td className="px-4 py-3">{s.daysOpen} Open Days</td>
                         <td className="px-4 py-3">
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#5EEAD4]/15 text-[#5EEAD4] border border-[#5EEAD4]/30">
+                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#34D399]/15 text-[#34D399] border border-[#34D399]/30">
                             Validated
                           </span>
                         </td>
@@ -1282,7 +1282,7 @@ export default function DemoDashboardPage() {
         {activeTab === "products" && (
           <div className="space-y-6">
             {/* Catalog Control Header */}
-            <div className="glass-card p-5 rounded-2xl border border-[#1E294B] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="glass-card p-5 rounded-2xl border border-[#222933] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-2">
                 {/* Category Filter Pills */}
                 {["All", "User Added", "Apparel", "Electronics", "Home & Kitchen", "Health & Beauty", "Gourmet & Groceries"].map(
@@ -1292,8 +1292,8 @@ export default function DemoDashboardPage() {
                       onClick={() => setSelectedCategory(cat)}
                       className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-all ${
                         selectedCategory === cat
-                          ? "bg-[#4F7CFF] text-white shadow-sm"
-                          : "bg-[#141D33] text-[#94A3B8] hover:text-white border border-[#1E294B]"
+                          ? "bg-[#10B981] text-white shadow-sm"
+                          : "bg-[#14181D] text-[#94A3B8] hover:text-white border border-[#222933]"
                       }`}
                     >
                       {cat}
@@ -1306,7 +1306,7 @@ export default function DemoDashboardPage() {
               <div className="flex items-center gap-2.5">
                 <button
                   onClick={handleOpenAddProduct}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] hover:brightness-110 shadow-md shadow-[#4F7CFF]/20 transition-all"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-md shadow-[#10B981]/20 transition-all"
                 >
                   <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
                     <path d="M12 4v16m8-8H4" />
@@ -1317,23 +1317,23 @@ export default function DemoDashboardPage() {
                 <div className="relative group">
                   <button
                     onClick={() => handleExportProducts(false)}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#141D33] text-[#94A3B8] hover:text-white border border-[#1E294B] hover:border-[#4F7CFF] transition-all"
+                    className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white border border-[#222933] hover:border-[#10B981] transition-all"
                   >
                     <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
                       <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                     </svg>
                     <span>Export CSV</span>
                   </button>
-                  <div className="absolute right-0 top-full mt-1 hidden group-hover:flex flex-col bg-[#0B1021] border border-[#1E294B] rounded-xl shadow-xl z-20 py-1 min-w-[170px]">
+                  <div className="absolute right-0 top-full mt-1 hidden group-hover:flex flex-col bg-[#101418] border border-[#222933] rounded-xl shadow-xl z-20 py-1 min-w-[170px]">
                     <button
                       onClick={() => handleExportProducts(true)}
-                      className="px-3 py-2 text-left text-xs text-[#94A3B8] hover:text-white hover:bg-[#141D33]"
+                      className="px-3 py-2 text-left text-xs text-[#94A3B8] hover:text-white hover:bg-[#14181D]"
                     >
                       Export Filtered View
                     </button>
                     <button
                       onClick={() => handleExportProducts(false)}
-                      className="px-3 py-2 text-left text-xs text-[#94A3B8] hover:text-white hover:bg-[#141D33]"
+                      className="px-3 py-2 text-left text-xs text-[#94A3B8] hover:text-white hover:bg-[#14181D]"
                     >
                       Export All Products
                     </button>
@@ -1350,7 +1350,7 @@ export default function DemoDashboardPage() {
                   placeholder="Search products by name, SKU, or supplier..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-9 pr-4 py-2 rounded-xl bg-[#0B1021] border border-[#1E294B] text-xs text-white placeholder-[#64748B] focus:outline-none focus:border-[#4F7CFF]"
+                  className="w-full pl-9 pr-4 py-2 rounded-xl bg-[#101418] border border-[#222933] text-xs text-white placeholder-[#64748B] focus:outline-none focus:border-[#10B981]"
                 />
                 <svg
                   className="w-4 h-4 absolute left-3 top-2.5 text-[#64748B]"
@@ -1367,7 +1367,7 @@ export default function DemoDashboardPage() {
                 <select
                   value={sortBy}
                   onChange={(e) => setSortBy(e.target.value as any)}
-                  className="bg-[#0B1021] border border-[#1E294B] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#4F7CFF]"
+                  className="bg-[#101418] border border-[#222933] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#10B981]"
                 >
                   <option value="name">Name</option>
                   <option value="price">Price</option>
@@ -1377,7 +1377,7 @@ export default function DemoDashboardPage() {
 
                 <button
                   onClick={() => setSortOrder(sortOrder === "asc" ? "desc" : "asc")}
-                  className="p-1.5 rounded-lg bg-[#0B1021] border border-[#1E294B] text-[#94A3B8] hover:text-white"
+                  className="p-1.5 rounded-lg bg-[#101418] border border-[#222933] text-[#94A3B8] hover:text-white"
                   title="Toggle Ascending/Descending"
                 >
                   {sortOrder === "asc" ? "↑" : "↓"}
@@ -1386,8 +1386,8 @@ export default function DemoDashboardPage() {
             </div>
 
             {/* Products Table Card */}
-            <div className="glass-card rounded-2xl border border-[#1E294B] overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#1E294B] flex items-center justify-between">
+            <div className="glass-card rounded-2xl border border-[#222933] overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#222933] flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-white">Merchandise Inventory & SKU Pricing</h2>
                   <p className="text-xs text-[#94A3B8]">
@@ -1396,11 +1396,11 @@ export default function DemoDashboardPage() {
                 </div>
                 <div className="flex items-center gap-2">
                   {customProducts.length > 0 && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#4F7CFF]/15 text-[#A5B4FC] border border-[#4F7CFF]/30">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#10B981]/15 text-[#A5B4FC] border border-[#10B981]/30">
                       {customProducts.length} User Added
                     </span>
                   )}
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#141D33] text-[#5EEAD4] border border-[#1E294B]">
+                  <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#14181D] text-[#34D399] border border-[#222933]">
                     Live Storage
                   </span>
                 </div>
@@ -1414,7 +1414,7 @@ export default function DemoDashboardPage() {
                       setSelectedCategory("All");
                       setSearchQuery("");
                     }}
-                    className="mt-3 px-3 py-1.5 rounded-lg text-xs bg-[#141D33] border border-[#1E294B] text-white hover:border-[#4F7CFF]"
+                    className="mt-3 px-3 py-1.5 rounded-lg text-xs bg-[#14181D] border border-[#222933] text-white hover:border-[#10B981]"
                   >
                     Reset Filters
                   </button>
@@ -1422,7 +1422,7 @@ export default function DemoDashboardPage() {
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-[#94A3B8]">
-                    <thead className="bg-[#141D33]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#1E294B]">
+                    <thead className="bg-[#14181D]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#222933]">
                       <tr>
                         <th className="px-4 py-3">SKU</th>
                         <th className="px-4 py-3">Product Name</th>
@@ -1436,7 +1436,7 @@ export default function DemoDashboardPage() {
                         <th className="px-4 py-3 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#1E294B]/60">
+                    <tbody className="divide-y divide-[#222933]/60">
                       {filteredProducts.map((p) => {
                         const marginPct =
                           p.basePriceINR > 0
@@ -1445,7 +1445,7 @@ export default function DemoDashboardPage() {
                         const isLowStock = p.currentStock <= p.reorderLevel;
 
                         return (
-                          <tr key={p.id} className="hover:bg-[#141D33]/40 transition-colors">
+                          <tr key={p.id} className="hover:bg-[#14181D]/40 transition-colors">
                             <td className="px-4 py-3 font-mono font-bold text-[#A5B4FC]">{p.sku}</td>
                             <td className="px-4 py-3 font-semibold text-white">
                               <div>{p.name}</div>
@@ -1456,7 +1456,7 @@ export default function DemoDashboardPage() {
                               )}
                             </td>
                             <td className="px-4 py-3">
-                              <span className="px-2 py-0.5 rounded bg-[#141D33] border border-[#1E294B] text-[10px] font-medium text-[#94A3B8]">
+                              <span className="px-2 py-0.5 rounded bg-[#14181D] border border-[#222933] text-[10px] font-medium text-[#94A3B8]">
                                 {p.category}
                               </span>
                             </td>
@@ -1464,7 +1464,7 @@ export default function DemoDashboardPage() {
                               {formatMoney(p.basePriceINR, 2)}
                             </td>
                             <td className="px-4 py-3">{formatMoney(p.costINR, 2)}</td>
-                            <td className="px-4 py-3 text-[#5EEAD4] font-semibold">{marginPct}%</td>
+                            <td className="px-4 py-3 text-[#34D399] font-semibold">{marginPct}%</td>
                             <td className="px-4 py-3 font-bold text-white">
                               <span className={isLowStock ? "text-[#FBBF24]" : "text-white"}>
                                 {p.currentStock.toLocaleString()} units
@@ -1473,11 +1473,11 @@ export default function DemoDashboardPage() {
                             <td className="px-4 py-3 text-[#A5B4FC] font-medium">{p.reorderLevel} units</td>
                             <td className="px-4 py-3">
                               {p.isUserAdded ? (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#8B5CF6]/20 text-[#A5B4FC] border border-[#8B5CF6]/40">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#059669]/20 text-[#A5B4FC] border border-[#059669]/40">
                                   User Added
                                 </span>
                               ) : (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#141D33] text-[#64748B] border border-[#1E294B]">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-medium bg-[#14181D] text-[#64748B] border border-[#222933]">
                                   Demo Catalog
                                 </span>
                               )}
@@ -1488,7 +1488,7 @@ export default function DemoDashboardPage() {
                                   <>
                                     <button
                                       onClick={() => handleOpenEditProduct(p)}
-                                      className="px-2.5 py-1 rounded bg-[#141D33] border border-[#1E294B] text-[#A5B4FC] hover:text-white hover:border-[#4F7CFF] text-[11px] font-medium transition-colors"
+                                      className="px-2.5 py-1 rounded bg-[#14181D] border border-[#222933] text-[#A5B4FC] hover:text-white hover:border-[#10B981] text-[11px] font-medium transition-colors"
                                     >
                                       Edit
                                     </button>
@@ -1516,8 +1516,8 @@ export default function DemoDashboardPage() {
             {/* ADD / EDIT PRODUCT MODAL (WITH DYNAMIC CURRENCY & CLARIFIED QUANTITIES) */}
             {isProductModalOpen && (
               <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-                <div className="bg-[#0B1021] border border-[#1E294B] rounded-2xl p-6 max-w-lg w-full shadow-2xl overflow-y-auto max-h-[90vh]">
-                  <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#1E294B]">
+                <div className="bg-[#101418] border border-[#222933] rounded-2xl p-6 max-w-lg w-full shadow-2xl overflow-y-auto max-h-[90vh]">
+                  <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#222933]">
                     <div>
                       <h3 className="text-base font-bold text-white">
                         {editingProductId ? "Edit Custom Product" : "Add New Product to Catalog"}
@@ -1547,9 +1547,9 @@ export default function DemoDashboardPage() {
                         placeholder="e.g. Ergonomic Office Chair"
                         value={productForm.name}
                         onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
-                        className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                          formErrors.name ? "border-red-500" : "border-[#1E294B]"
-                        } text-white focus:outline-none focus:border-[#4F7CFF]`}
+                        className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                          formErrors.name ? "border-red-500" : "border-[#222933]"
+                        } text-white focus:outline-none focus:border-[#10B981]`}
                       />
                       {formErrors.name && <p className="text-red-400 text-[10px] mt-1">{formErrors.name}</p>}
                     </div>
@@ -1565,9 +1565,9 @@ export default function DemoDashboardPage() {
                           placeholder="e.g. HOM-901"
                           value={productForm.sku}
                           onChange={(e) => setProductForm({ ...productForm, sku: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                            formErrors.sku ? "border-red-500" : "border-[#1E294B]"
-                          } text-white font-mono focus:outline-none focus:border-[#4F7CFF]`}
+                          className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                            formErrors.sku ? "border-red-500" : "border-[#222933]"
+                          } text-white font-mono focus:outline-none focus:border-[#10B981]`}
                         />
                         {formErrors.sku && <p className="text-red-400 text-[10px] mt-1">{formErrors.sku}</p>}
                       </div>
@@ -1579,7 +1579,7 @@ export default function DemoDashboardPage() {
                         <select
                           value={productForm.category}
                           onChange={(e) => setProductForm({ ...productForm, category: e.target.value as any })}
-                          className="w-full px-3 py-2 rounded-xl bg-[#141D33] border border-[#1E294B] text-white focus:outline-none focus:border-[#4F7CFF]"
+                          className="w-full px-3 py-2 rounded-xl bg-[#14181D] border border-[#222933] text-white focus:outline-none focus:border-[#10B981]"
                         >
                           <option value="Apparel">Apparel</option>
                           <option value="Electronics">Electronics</option>
@@ -1604,9 +1604,9 @@ export default function DemoDashboardPage() {
                           placeholder={currency === "INR" ? "e.g. 1299.00" : "e.g. 15.60"}
                           value={productForm.sellingPrice}
                           onChange={(e) => setProductForm({ ...productForm, sellingPrice: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                            formErrors.sellingPrice ? "border-red-500" : "border-[#1E294B]"
-                          } text-white focus:outline-none focus:border-[#4F7CFF]`}
+                          className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                            formErrors.sellingPrice ? "border-red-500" : "border-[#222933]"
+                          } text-white focus:outline-none focus:border-[#10B981]`}
                         />
                         {formErrors.sellingPrice && (
                           <p className="text-red-400 text-[10px] mt-1">{formErrors.sellingPrice}</p>
@@ -1624,9 +1624,9 @@ export default function DemoDashboardPage() {
                           placeholder={currency === "INR" ? "e.g. 850.00" : "e.g. 10.20"}
                           value={productForm.costPrice}
                           onChange={(e) => setProductForm({ ...productForm, costPrice: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                            formErrors.costPrice ? "border-red-500" : "border-[#1E294B]"
-                          } text-white focus:outline-none focus:border-[#4F7CFF]`}
+                          className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                            formErrors.costPrice ? "border-red-500" : "border-[#222933]"
+                          } text-white focus:outline-none focus:border-[#10B981]`}
                         />
                         {formErrors.costPrice && (
                           <p className="text-red-400 text-[10px] mt-1">{formErrors.costPrice}</p>
@@ -1646,9 +1646,9 @@ export default function DemoDashboardPage() {
                           placeholder="e.g. 150"
                           value={productForm.currentStock}
                           onChange={(e) => setProductForm({ ...productForm, currentStock: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                            formErrors.currentStock ? "border-red-500" : "border-[#1E294B]"
-                          } text-white focus:outline-none focus:border-[#4F7CFF]`}
+                          className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                            formErrors.currentStock ? "border-red-500" : "border-[#222933]"
+                          } text-white focus:outline-none focus:border-[#10B981]`}
                         />
                         <p className="text-[10px] text-[#64748B] mt-1">
                           How many units are currently available in inventory.
@@ -1668,9 +1668,9 @@ export default function DemoDashboardPage() {
                           placeholder="e.g. 45"
                           value={productForm.reorderLevel}
                           onChange={(e) => setProductForm({ ...productForm, reorderLevel: e.target.value })}
-                          className={`w-full px-3 py-2 rounded-xl bg-[#141D33] border ${
-                            formErrors.reorderLevel ? "border-red-500" : "border-[#1E294B]"
-                          } text-white focus:outline-none focus:border-[#4F7CFF]`}
+                          className={`w-full px-3 py-2 rounded-xl bg-[#14181D] border ${
+                            formErrors.reorderLevel ? "border-red-500" : "border-[#222933]"
+                          } text-white focus:outline-none focus:border-[#10B981]`}
                         />
                         <p className="text-[10px] text-[#64748B] mt-1">
                           When stock reaches this level, a replenishment alert is triggered.
@@ -1689,7 +1689,7 @@ export default function DemoDashboardPage() {
                           placeholder="e.g. 7"
                           value={productForm.leadTimeDays}
                           onChange={(e) => setProductForm({ ...productForm, leadTimeDays: e.target.value })}
-                          className="w-full px-3 py-2 rounded-xl bg-[#141D33] border border-[#1E294B] text-white focus:outline-none focus:border-[#4F7CFF]"
+                          className="w-full px-3 py-2 rounded-xl bg-[#14181D] border border-[#222933] text-white focus:outline-none focus:border-[#10B981]"
                         />
                         <p className="text-[10px] text-[#64748B] mt-1">
                           Number of days required for the supplier to deliver the order.
@@ -1705,7 +1705,7 @@ export default function DemoDashboardPage() {
                         placeholder="e.g. Apex Furnishings Inc."
                         value={productForm.supplierName}
                         onChange={(e) => setProductForm({ ...productForm, supplierName: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-[#141D33] border border-[#1E294B] text-white focus:outline-none focus:border-[#4F7CFF]"
+                        className="w-full px-3 py-2 rounded-xl bg-[#14181D] border border-[#222933] text-white focus:outline-none focus:border-[#10B981]"
                       />
                     </div>
 
@@ -1717,22 +1717,22 @@ export default function DemoDashboardPage() {
                         placeholder="Optional SKU details, material composition, or packaging specs..."
                         value={productForm.description}
                         onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
-                        className="w-full px-3 py-2 rounded-xl bg-[#141D33] border border-[#1E294B] text-white focus:outline-none focus:border-[#4F7CFF]"
+                        className="w-full px-3 py-2 rounded-xl bg-[#14181D] border border-[#222933] text-white focus:outline-none focus:border-[#10B981]"
                       />
                     </div>
 
                     {/* Modal Buttons */}
-                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#1E294B]">
+                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#222933]">
                       <button
                         type="button"
                         onClick={() => setIsProductModalOpen(false)}
-                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#141D33] text-[#94A3B8] hover:text-white transition-colors"
+                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white transition-colors"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
-                        className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] hover:brightness-110 shadow-md shadow-[#4F7CFF]/20 transition-all"
+                        className="px-5 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-md shadow-[#10B981]/20 transition-all"
                       >
                         {editingProductId ? "Save Changes" : "Create Product"}
                       </button>
@@ -1745,7 +1745,7 @@ export default function DemoDashboardPage() {
             {/* PRODUCT DELETE CONFIRMATION MODAL */}
             {deletingProduct && (
               <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-                <div className="bg-[#0B1021] border border-red-900/40 rounded-2xl p-6 max-w-sm w-full shadow-2xl">
+                <div className="bg-[#101418] border border-red-900/40 rounded-2xl p-6 max-w-sm w-full shadow-2xl">
                   <div className="flex items-center gap-3 text-red-400 mb-3">
                     <svg className="w-6 h-6 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                       <path
@@ -1763,7 +1763,7 @@ export default function DemoDashboardPage() {
                   <div className="flex items-center justify-end gap-3">
                     <button
                       onClick={() => setDeletingProduct(null)}
-                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#141D33] text-[#94A3B8] hover:text-white"
+                      className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white"
                     >
                       Cancel
                     </button>
@@ -1786,7 +1786,7 @@ export default function DemoDashboardPage() {
         {activeTab === "forecast" && (
           <div className="space-y-6">
             {/* Control Bar: Store Selector + Forecast Horizons */}
-            <div className="glass-card p-5 rounded-2xl border border-[#1E294B] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div className="glass-card p-5 rounded-2xl border border-[#222933] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex flex-wrap items-center gap-3">
                 {/* Store Selector */}
                 <div>
@@ -1796,7 +1796,7 @@ export default function DemoDashboardPage() {
                   <select
                     value={selectedForecastStore}
                     onChange={(e) => setSelectedForecastStore(Number(e.target.value))}
-                    className="bg-[#0B1021] border border-[#1E294B] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#4F7CFF] font-semibold"
+                    className="bg-[#101418] border border-[#222933] rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-[#10B981] font-semibold"
                   >
                     {COHORT_STORES.map((s) => (
                       <option key={s.storeId} value={s.storeId}>
@@ -1811,14 +1811,14 @@ export default function DemoDashboardPage() {
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-1">
                     Forecast Horizon
                   </label>
-                  <div className="flex items-center gap-1 p-1 bg-[#0B1021] rounded-xl border border-[#1E294B]">
+                  <div className="flex items-center gap-1 p-1 bg-[#101418] rounded-xl border border-[#222933]">
                     {([7, 14, 28, 42] as ForecastHorizon[]).map((h) => (
                       <button
                         key={h}
                         onClick={() => setForecastHorizon(h)}
                         className={`px-3 py-1 rounded-lg text-xs font-bold transition-all ${
                           forecastHorizon === h
-                            ? "bg-[#4F7CFF] text-white shadow-sm"
+                            ? "bg-[#10B981] text-white shadow-sm"
                             : "text-[#64748B] hover:text-white"
                         }`}
                       >
@@ -1833,14 +1833,14 @@ export default function DemoDashboardPage() {
                   <label className="block text-[10px] font-bold uppercase tracking-wider text-[#64748B] mb-1">
                     Historical Lookback
                   </label>
-                  <div className="flex items-center gap-1 p-1 bg-[#0B1021] rounded-xl border border-[#1E294B]">
+                  <div className="flex items-center gap-1 p-1 bg-[#101418] rounded-xl border border-[#222933]">
                     {([14, 28, 42] as HistoryWindow[]).map((hw) => (
                       <button
                         key={hw}
                         onClick={() => setHistoryWindow(hw)}
                         className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all ${
                           historyWindow === hw
-                            ? "bg-[#141D33] text-white border border-[#4F7CFF]"
+                            ? "bg-[#14181D] text-white border border-[#10B981]"
                             : "text-[#64748B] hover:text-white"
                         }`}
                       >
@@ -1857,7 +1857,7 @@ export default function DemoDashboardPage() {
                       type="checkbox"
                       checked={showValidationActuals}
                       onChange={(e) => setShowValidationActuals(e.target.checked)}
-                      className="accent-[#5EEAD4] rounded"
+                      className="accent-[#34D399] rounded"
                     />
                     <span>Compare Holdout Ground Truth</span>
                   </label>
@@ -1868,7 +1868,7 @@ export default function DemoDashboardPage() {
               <div className="flex items-center gap-2.5">
                 <button
                   onClick={handleExportForecast}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] hover:brightness-110 shadow-md shadow-[#4F7CFF]/20 transition-all"
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-md shadow-[#10B981]/20 transition-all"
                   title="Export active store forecast series to CSV"
                 >
                   <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
@@ -1881,25 +1881,25 @@ export default function DemoDashboardPage() {
 
             {/* Forecast Summary KPI Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="glass-card p-4 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-4 rounded-2xl border border-[#222933]">
                 <div className="text-[11px] text-[#94A3B8] font-medium">HORIZON PROJECTED SALES</div>
                 <div className="text-2xl font-extrabold text-white mt-1">
                   {formatMoney(forecastMetrics.totalProjectedINR)}
                 </div>
-                <div className="text-[10px] text-[#5EEAD4] mt-1">
+                <div className="text-[10px] text-[#34D399] mt-1">
                   Over {forecastHorizon} calendar days ({forecastMetrics.openDays} open)
                 </div>
               </div>
 
-              <div className="glass-card p-4 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-4 rounded-2xl border border-[#222933]">
                 <div className="text-[11px] text-[#94A3B8] font-medium">PREDICTED DAILY MEAN</div>
-                <div className="text-2xl font-extrabold text-[#5EEAD4] mt-1">
+                <div className="text-2xl font-extrabold text-[#34D399] mt-1">
                   {formatMoney(forecastMetrics.dailyAvgINR)} / day
                 </div>
                 <div className="text-[10px] text-[#64748B] mt-1">Open trading days only</div>
               </div>
 
-              <div className="glass-card p-4 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-4 rounded-2xl border border-[#222933]">
                 <div className="text-[11px] text-[#94A3B8] font-medium">RECURSIVE MODEL WAPE</div>
                 <div className="text-2xl font-extrabold text-[#A5B4FC] mt-1">
                   {forecastMetrics.wapePct}%
@@ -1907,25 +1907,25 @@ export default function DemoDashboardPage() {
                 <div className="text-[10px] text-[#64748B] mt-1">Store {selectedForecastStore} holdout accuracy</div>
               </div>
 
-              <div className="glass-card p-4 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-4 rounded-2xl border border-[#222933]">
                 <div className="text-[11px] text-[#94A3B8] font-medium">VALIDATION PROTOCOL</div>
                 <div className="text-sm font-bold text-white mt-1 flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-[#5EEAD4]" />
+                  <span className="w-2 h-2 rounded-full bg-[#34D399]" />
                   Fixed-Origin Autonomous
                 </div>
-                <div className="text-[10px] text-[#5EEAD4] mt-1">0.00% Future Target Leakage</div>
+                <div className="text-[10px] text-[#34D399] mt-1">0.00% Future Target Leakage</div>
               </div>
             </div>
 
             {/* Professional Time-Series Forecasting Visualization */}
-            <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[#1E294B]">
+            <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[#222933]">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
                 <div>
                   <div className="flex items-center gap-2">
                     <h2 className="text-base font-bold text-white">
                       Time-Series Demand Forecast (Store {selectedForecastStore} • {activeStoreObj.format})
                     </h2>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#141D33] text-[#5EEAD4] border border-[#5EEAD4]/30">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#14181D] text-[#34D399] border border-[#34D399]/30">
                       HistGradientBoosting Recursive
                     </span>
                   </div>
@@ -1937,10 +1937,10 @@ export default function DemoDashboardPage() {
                 {/* Legend */}
                 <div className="flex items-center gap-3 text-xs flex-wrap">
                   <span className="flex items-center gap-1.5 text-white font-medium">
-                    <span className="w-3.5 h-1 bg-[#4F7CFF] rounded-full" /> Historical Actual
+                    <span className="w-3.5 h-1 bg-[#10B981] rounded-full" /> Historical Actual
                   </span>
-                  <span className="flex items-center gap-1.5 text-[#5EEAD4] font-medium">
-                    <span className="w-3.5 h-1 border-t-2 border-dashed border-[#5EEAD4]" /> Recursive Forecast
+                  <span className="flex items-center gap-1.5 text-[#34D399] font-medium">
+                    <span className="w-3.5 h-1 border-t-2 border-dashed border-[#34D399]" /> Recursive Forecast
                   </span>
                   {showValidationActuals && (
                     <span className="flex items-center gap-1.5 text-[#A5B4FC]">
@@ -2036,7 +2036,7 @@ export default function DemoDashboardPage() {
                               y1={y}
                               x2={chartWidth - padRight}
                               y2={y}
-                              stroke="#1E294B"
+                              stroke="#222933"
                               strokeWidth="1"
                               strokeDasharray="3 3"
                             />
@@ -2060,7 +2060,7 @@ export default function DemoDashboardPage() {
                         y={padTop}
                         width={chartWidth - padRight - originX}
                         height={innerHeight}
-                        fill="#5EEAD4"
+                        fill="#34D399"
                         fillOpacity="0.03"
                       />
 
@@ -2070,7 +2070,7 @@ export default function DemoDashboardPage() {
                         y1={padTop - 10}
                         x2={originX}
                         y2={chartHeight - padBottom}
-                        stroke="#5EEAD4"
+                        stroke="#34D399"
                         strokeWidth="1.5"
                         strokeDasharray="4 4"
                       />
@@ -2078,7 +2078,7 @@ export default function DemoDashboardPage() {
                         x={originX}
                         y={padTop - 14}
                         textAnchor="middle"
-                        fill="#5EEAD4"
+                        fill="#34D399"
                         fontSize="10"
                         fontWeight="bold"
                       >
@@ -2086,13 +2086,13 @@ export default function DemoDashboardPage() {
                       </text>
 
                       {/* History Actual Path */}
-                      <path d={histPathD} fill="none" stroke="#4F7CFF" strokeWidth="2.5" />
+                      <path d={histPathD} fill="none" stroke="#10B981" strokeWidth="2.5" />
 
                       {/* Forecast Predicted Path */}
                       <path
                         d={forecastPathD}
                         fill="none"
-                        stroke="#5EEAD4"
+                        stroke="#34D399"
                         strokeWidth="2.5"
                         strokeDasharray="5 4"
                       />
@@ -2119,8 +2119,8 @@ export default function DemoDashboardPage() {
                             cx={cx}
                             cy={cy}
                             r={p.isSunday ? 2 : p.promo === 1 ? 4 : 3}
-                            fill={p.isSunday ? "#475569" : p.promo === 1 ? "#FBBF24" : "#4F7CFF"}
-                            stroke="#080D1B"
+                            fill={p.isSunday ? "#475569" : p.promo === 1 ? "#FBBF24" : "#10B981"}
+                            stroke="#0C0E12"
                             strokeWidth="1.5"
                             className="cursor-pointer hover:r-6 transition-all"
                             onMouseEnter={() =>
@@ -2146,8 +2146,8 @@ export default function DemoDashboardPage() {
                             cx={cx}
                             cy={cy}
                             r={p.isSunday ? 2.5 : p.promo === 1 ? 4.5 : 3.5}
-                            fill={p.isSunday ? "#475569" : p.promo === 1 ? "#5EEAD4" : "#38BDF8"}
-                            stroke="#080D1B"
+                            fill={p.isSunday ? "#475569" : p.promo === 1 ? "#34D399" : "#38BDF8"}
+                            stroke="#0C0E12"
                             strokeWidth="1.5"
                             className="cursor-pointer hover:r-6 transition-all"
                             onMouseEnter={() =>
@@ -2187,7 +2187,7 @@ export default function DemoDashboardPage() {
 
                     {/* Interactive Hover Tooltip Box */}
                     {forecastHoverPoint && (
-                      <div className="absolute top-2 right-4 p-3 rounded-xl bg-[#0B1021]/95 border border-[#4F7CFF]/50 shadow-xl text-xs space-y-1 z-10 pointer-events-none">
+                      <div className="absolute top-2 right-4 p-3 rounded-xl bg-[#101418]/95 border border-[#10B981]/50 shadow-xl text-xs space-y-1 z-10 pointer-events-none">
                         <div className="flex items-center justify-between gap-4">
                           <span className="font-bold text-white">
                             {forecastHoverPoint.date} ({forecastHoverPoint.dow})
@@ -2195,8 +2195,8 @@ export default function DemoDashboardPage() {
                           <span
                             className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${
                               forecastHoverPoint.isHistory
-                                ? "bg-[#4F7CFF]/20 text-[#A5B4FC]"
-                                : "bg-[#5EEAD4]/20 text-[#5EEAD4]"
+                                ? "bg-[#10B981]/20 text-[#A5B4FC]"
+                                : "bg-[#34D399]/20 text-[#34D399]"
                             }`}
                           >
                             {forecastHoverPoint.isHistory ? "Historical Actual" : "Recursive Forecast"}
@@ -2209,7 +2209,7 @@ export default function DemoDashboardPage() {
                           </div>
                         ) : (
                           <>
-                            <div className="text-[#5EEAD4] text-sm font-extrabold">
+                            <div className="text-[#34D399] text-sm font-extrabold">
                               Predicted: {formatMoney(forecastHoverPoint.predictedSalesINR)}
                             </div>
                             <div className="text-[#A5B4FC] text-xs">
@@ -2228,7 +2228,7 @@ export default function DemoDashboardPage() {
                           </>
                         )}
 
-                        <div className="text-[10px] text-[#64748B] pt-1 border-t border-[#1E294B]">
+                        <div className="text-[10px] text-[#64748B] pt-1 border-t border-[#222933]">
                           {forecastHoverPoint.open === 0
                             ? "Store Closed (Sunday / Holiday)"
                             : forecastHoverPoint.promo === 1
@@ -2242,10 +2242,10 @@ export default function DemoDashboardPage() {
               })()}
 
               {/* Bottom explanatory footer */}
-              <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-[#94A3B8] mt-4 pt-3 border-t border-[#1E294B]/60 gap-2">
+              <div className="flex flex-col sm:flex-row items-center justify-between text-xs text-[#94A3B8] mt-4 pt-3 border-t border-[#222933]/60 gap-2">
                 <div>
                   Evaluated on <strong>Rossmann Cohort Store {selectedForecastStore}</strong>. Holdout origin:{" "}
-                  <code className="text-[#5EEAD4] bg-[#0B1021] px-1.5 py-0.5 rounded border border-[#1E294B]">
+                  <code className="text-[#34D399] bg-[#101418] px-1.5 py-0.5 rounded border border-[#222933]">
                     2015-06-19
                   </code>
                 </div>
@@ -2262,13 +2262,13 @@ export default function DemoDashboardPage() {
         {/* ----------------------------------------------------------- */}
         {activeTab === "replenishment" && (
           <div className="space-y-6">
-            <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[#1E294B]">
+            <div className="glass-card p-5 sm:p-6 rounded-2xl border border-[#222933]">
               <div className="flex items-center justify-between mb-4">
                 <div>
                   <h2 className="text-base font-bold text-white">Interactive Reorder Point & Safety Stock Simulator</h2>
                   <p className="text-xs text-[#94A3B8]">Calibrate stochastic inventory safety buffers and recommended purchase orders.</p>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#141D33] text-[#5EEAD4] border border-[#5EEAD4]/20">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#14181D] text-[#34D399] border border-[#34D399]/20">
                   Illustrative Simulator
                 </span>
               </div>
@@ -2286,7 +2286,7 @@ export default function DemoDashboardPage() {
                     step="10"
                     value={simDemand}
                     onChange={(e) => setSimDemand(Number(e.target.value))}
-                    className="w-full accent-[#4F7CFF]"
+                    className="w-full accent-[#10B981]"
                   />
                 </div>
 
@@ -2302,7 +2302,7 @@ export default function DemoDashboardPage() {
                     step="1"
                     value={simLeadTime}
                     onChange={(e) => setSimLeadTime(Number(e.target.value))}
-                    className="w-full accent-[#4F7CFF]"
+                    className="w-full accent-[#10B981]"
                   />
                 </div>
 
@@ -2318,7 +2318,7 @@ export default function DemoDashboardPage() {
                     step="5"
                     value={simStdDev}
                     onChange={(e) => setSimStdDev(Number(e.target.value))}
-                    className="w-full accent-[#4F7CFF]"
+                    className="w-full accent-[#10B981]"
                   />
                 </div>
 
@@ -2331,8 +2331,8 @@ export default function DemoDashboardPage() {
                         onClick={() => setSimServiceLevel(lvl)}
                         className={`py-1 rounded-lg text-xs font-bold transition-all ${
                           simServiceLevel === lvl
-                            ? "bg-[#4F7CFF] text-white"
-                            : "bg-[#0B1021] text-[#94A3B8] border border-[#1E294B]"
+                            ? "bg-[#10B981] text-white"
+                            : "bg-[#101418] text-[#94A3B8] border border-[#222933]"
                         }`}
                       >
                         {Math.round(lvl * 100)}%
@@ -2342,7 +2342,7 @@ export default function DemoDashboardPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-[#0B1021]/60 border border-[#1E294B]">
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 p-4 rounded-xl bg-[#101418]/60 border border-[#222933]">
                 <div>
                   <div className="text-[11px] text-[#94A3B8] font-medium">Lead Time Demand (d × L)</div>
                   <div className="text-xl font-bold text-white mt-1">{leadTimeDemand.toLocaleString()} units</div>
@@ -2351,7 +2351,7 @@ export default function DemoDashboardPage() {
 
                 <div>
                   <div className="text-[11px] text-[#94A3B8] font-medium">Safety Stock (Z × σ × √L)</div>
-                  <div className="text-xl font-bold text-[#5EEAD4] mt-1">{safetyStock.toLocaleString()} units</div>
+                  <div className="text-xl font-bold text-[#34D399] mt-1">{safetyStock.toLocaleString()} units</div>
                   <div className="text-[10px] text-[#64748B]">Z = {zScores[simServiceLevel]} buffer</div>
                 </div>
 
@@ -2370,15 +2370,15 @@ export default function DemoDashboardPage() {
             </div>
 
             {/* Critical Watchlist Table */}
-            <div className="glass-card rounded-2xl border border-[#1E294B] overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#1E294B] flex items-center justify-between">
+            <div className="glass-card rounded-2xl border border-[#222933] overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#222933] flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-white">Critical Replenishment Watchlist</h2>
                   <p className="text-xs text-[#94A3B8]">SKUs where forecasted velocity approaches on-hand buffers.</p>
                 </div>
                 <button
                   onClick={() => setShowPOModal(true)}
-                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6] hover:brightness-110 shadow-sm"
+                  className="px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-sm"
                 >
                   Generate PO Draft
                 </button>
@@ -2386,7 +2386,7 @@ export default function DemoDashboardPage() {
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-[#94A3B8]">
-                  <thead className="bg-[#141D33]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#1E294B]">
+                  <thead className="bg-[#14181D]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#222933]">
                     <tr>
                       <th className="px-4 py-3">SKU</th>
                       <th className="px-4 py-3">Product Name</th>
@@ -2397,11 +2397,11 @@ export default function DemoDashboardPage() {
                       <th className="px-4 py-3">Buffer Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E294B]/60">
+                  <tbody className="divide-y divide-[#222933]/60">
                     {allProducts.slice(0, 8).map((item) => {
                       const isLow = item.currentStock <= item.reorderLevel;
                       return (
-                        <tr key={item.id} className="hover:bg-[#141D33]/40 transition-colors">
+                        <tr key={item.id} className="hover:bg-[#14181D]/40 transition-colors">
                           <td className="px-4 py-3 font-mono font-bold text-[#A5B4FC]">{item.sku}</td>
                           <td className="px-4 py-3 font-semibold text-white">{item.name}</td>
                           <td className="px-4 py-3">{item.category}</td>
@@ -2413,7 +2413,7 @@ export default function DemoDashboardPage() {
                               className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
                                 isLow
                                   ? "bg-[#FBBF24]/15 text-[#FBBF24] border border-[#FBBF24]/30"
-                                  : "bg-[#5EEAD4]/15 text-[#5EEAD4] border border-[#5EEAD4]/30"
+                                  : "bg-[#34D399]/15 text-[#34D399] border border-[#34D399]/30"
                               }`}
                             >
                               {isLow ? "Reorder Soon" : "Buffer OK"}
@@ -2430,7 +2430,7 @@ export default function DemoDashboardPage() {
             {/* PO Modal */}
             {showPOModal && (
               <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-                <div className="bg-[#0B1021] border border-[#1E294B] rounded-2xl p-6 max-w-md w-full shadow-2xl">
+                <div className="bg-[#101418] border border-[#222933] rounded-2xl p-6 max-w-md w-full shadow-2xl">
                   <div className="flex items-center justify-between mb-4">
                     <h3 className="text-base font-bold text-white">Purchase Order Recommendation Draft</h3>
                     <button
@@ -2444,23 +2444,23 @@ export default function DemoDashboardPage() {
                     Automated replenishment purchase order for priority items approaching reorder buffers:
                   </p>
                   <div className="space-y-2 mb-6">
-                    <div className="p-3 rounded-lg bg-[#141D33] text-xs flex justify-between items-center">
+                    <div className="p-3 rounded-lg bg-[#14181D] text-xs flex justify-between items-center">
                       <div>
                         <div className="font-bold text-white">APP-003: Classic Denim Jacket</div>
                         <div className="text-[10px] text-[#64748B]">Lead time: 10 days</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-[#5EEAD4]">Qty: 120 units</div>
+                        <div className="font-bold text-[#34D399]">Qty: 120 units</div>
                         <div className="text-[10px] text-[#94A3B8]">{formatMoney(120 * 4332)}</div>
                       </div>
                     </div>
-                    <div className="p-3 rounded-lg bg-[#141D33] text-xs flex justify-between items-center">
+                    <div className="p-3 rounded-lg bg-[#14181D] text-xs flex justify-between items-center">
                       <div>
                         <div className="font-bold text-white">ELE-103: Ultra-Wide 4K Monitor</div>
                         <div className="text-[10px] text-[#64748B]">Lead time: 14 days</div>
                       </div>
                       <div className="text-right">
-                        <div className="font-bold text-[#5EEAD4]">Qty: 50 units</div>
+                        <div className="font-bold text-[#34D399]">Qty: 50 units</div>
                         <div className="text-[10px] text-[#94A3B8]">{formatMoney(50 * 19855)}</div>
                       </div>
                     </div>
@@ -2468,13 +2468,13 @@ export default function DemoDashboardPage() {
                   <div className="flex items-center justify-end gap-3">
                     <button
                       onClick={() => setShowPOModal(false)}
-                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#141D33] text-[#94A3B8] hover:text-white"
+                      className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white"
                     >
                       Close
                     </button>
                     <button
                       onClick={() => setShowPOModal(false)}
-                      className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6]"
+                      className="px-4 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669]"
                     >
                       Confirm PO Dispatch
                     </button>
@@ -2491,15 +2491,15 @@ export default function DemoDashboardPage() {
         {activeTab === "inventory" && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933]">
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">TOTAL ON-HAND UNITS</div>
                 <div className="text-2xl font-extrabold text-white">
                   {allProducts.reduce((acc, p) => acc + p.currentStock, 0).toLocaleString()} <span className="text-sm font-normal text-[#94A3B8]">Units</span>
                 </div>
-                <div className="text-xs text-[#5EEAD4] mt-2">Across {allProducts.length} catalog items</div>
+                <div className="text-xs text-[#34D399] mt-2">Across {allProducts.length} catalog items</div>
               </div>
 
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933]">
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">INVENTORY VALUATION</div>
                 <div className="text-2xl font-extrabold text-white">
                   {formatMoney(allProducts.reduce((acc, p) => acc + p.currentStock * p.costINR, 0))}
@@ -2507,20 +2507,20 @@ export default function DemoDashboardPage() {
                 <div className="text-xs text-[#94A3B8] mt-2">At current cost basis</div>
               </div>
 
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933]">
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">DAYS OF SUPPLY</div>
-                <div className="text-2xl font-extrabold text-[#5EEAD4]">48.2 Days</div>
+                <div className="text-2xl font-extrabold text-[#34D399]">48.2 Days</div>
                 <div className="text-xs text-[#64748B] mt-2">Optimal range: 35–60 days</div>
               </div>
 
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933]">
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">TURNOVER VELOCITY</div>
                 <div className="text-2xl font-extrabold text-[#A5B4FC]">8.4x / yr</div>
-                <div className="text-xs text-[#5EEAD4] mt-2">Top decile retail benchmark</div>
+                <div className="text-xs text-[#34D399] mt-2">Top decile retail benchmark</div>
               </div>
             </div>
 
-            <div className="glass-card p-6 rounded-2xl border border-[#1E294B]">
+            <div className="glass-card p-6 rounded-2xl border border-[#222933]">
               <h2 className="text-base font-bold text-white mb-4">Stock Breakdown by Product Line</h2>
               <div className="space-y-4">
                 {[
@@ -2537,9 +2537,9 @@ export default function DemoDashboardPage() {
                         {c.units} units • <strong className="text-white">{formatMoney(c.valINR)}</strong> ({c.pct}%)
                       </span>
                     </div>
-                    <div className="w-full h-2 rounded-full bg-[#141D33] overflow-hidden">
+                    <div className="w-full h-2 rounded-full bg-[#14181D] overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-gradient-to-r from-[#4F7CFF] to-[#8B5CF6]"
+                        className="h-full rounded-full bg-gradient-to-r from-[#10B981] to-[#059669]"
                         style={{ width: `${c.pct * 2}%` }}
                       />
                     </div>
@@ -2556,7 +2556,7 @@ export default function DemoDashboardPage() {
         {activeTab === "analytics" && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-              <div className="glass-card p-6 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-6 rounded-2xl border border-[#222933]">
                 <h2 className="text-base font-bold text-white mb-1">Weekly Day-of-Week Revenue Curve</h2>
                 <p className="text-xs text-[#94A3B8] mb-4">Average sales volume by day of week across evaluated stores.</p>
 
@@ -2575,10 +2575,10 @@ export default function DemoDashboardPage() {
                         <span className="font-semibold text-white">{d.day}</span>
                         <span className="text-[#A5B4FC] font-bold">{formatMoney(d.valINR)}</span>
                       </div>
-                      <div className="w-full h-2 rounded-full bg-[#141D33] overflow-hidden">
+                      <div className="w-full h-2 rounded-full bg-[#14181D] overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
-                            d.pct === 0 ? "bg-transparent" : "bg-gradient-to-r from-[#4F7CFF] to-[#5EEAD4]"
+                            d.pct === 0 ? "bg-transparent" : "bg-gradient-to-r from-[#10B981] to-[#34D399]"
                           }`}
                           style={{ width: `${d.pct}%` }}
                         />
@@ -2588,23 +2588,23 @@ export default function DemoDashboardPage() {
                 </div>
               </div>
 
-              <div className="glass-card p-6 rounded-2xl border border-[#1E294B] flex flex-col justify-between">
+              <div className="glass-card p-6 rounded-2xl border border-[#222933] flex flex-col justify-between">
                 <div>
                   <h2 className="text-base font-bold text-white mb-1">Promotional Uplift Calibration</h2>
                   <p className="text-xs text-[#94A3B8] mb-4">
                     Observed revenue sensitivity when Promo = 1 vs non-promotional trading days.
                   </p>
 
-                  <div className="p-4 rounded-xl bg-[#0B1021] border border-[#1E294B] space-y-3 mb-4">
+                  <div className="p-4 rounded-xl bg-[#101418] border border-[#222933] space-y-3 mb-4">
                     <div className="flex justify-between text-xs">
                       <span className="text-[#94A3B8]">Baseline Non-Promo Mean:</span>
                       <strong className="text-white">{formatMoney(552330)} / day</strong>
                     </div>
                     <div className="flex justify-between text-xs">
                       <span className="text-[#94A3B8]">Promotional Active Mean:</span>
-                      <strong className="text-[#5EEAD4]">{formatMoney(653951.5)} / day</strong>
+                      <strong className="text-[#34D399]">{formatMoney(653951.5)} / day</strong>
                     </div>
-                    <div className="flex justify-between text-xs pt-2 border-t border-[#1E294B]">
+                    <div className="flex justify-between text-xs pt-2 border-t border-[#222933]">
                       <span className="text-[#A5B4FC] font-semibold">Net Verified Lift:</span>
                       <strong className="text-emerald-400 font-bold">+18.4% Revenue Uplift</strong>
                     </div>
@@ -2625,47 +2625,47 @@ export default function DemoDashboardPage() {
         {activeTab === "models" && (
           <div className="space-y-6">
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933]">
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">CHAMPION MODEL WAPE</div>
-                <div className="text-3xl font-extrabold text-[#5EEAD4]">8.84%</div>
+                <div className="text-3xl font-extrabold text-[#34D399]">8.84%</div>
                 <div className="text-xs text-[#64748B] mt-1.5">HistGradientBoosting</div>
               </div>
 
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933]">
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">TARGET LEAKAGE RATE</div>
-                <div className="text-3xl font-extrabold text-[#5EEAD4]">0.00%</div>
+                <div className="text-3xl font-extrabold text-[#34D399]">0.00%</div>
                 <div className="text-xs text-[#64748B] mt-1.5">Strict Fixed-Origin Protocol</div>
               </div>
 
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933]">
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">EVALUATED SAMPLES</div>
                 <div className="text-3xl font-extrabold text-white">370</div>
                 <div className="text-xs text-[#64748B] mt-1.5">Open Trading Days</div>
               </div>
 
-              <div className="glass-card p-5 rounded-2xl border border-[#1E294B]">
+              <div className="glass-card p-5 rounded-2xl border border-[#222933]">
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">VALIDATION HORIZON</div>
                 <div className="text-3xl font-extrabold text-[#A5B4FC]">42 Days</div>
                 <div className="text-xs text-[#64748B] mt-1.5">Fixed-Origin Holdout</div>
               </div>
             </div>
 
-            <div className="glass-card rounded-2xl border border-[#1E294B] overflow-hidden">
-              <div className="px-5 py-4 border-b border-[#1E294B] flex items-center justify-between">
+            <div className="glass-card rounded-2xl border border-[#222933] overflow-hidden">
+              <div className="px-5 py-4 border-b border-[#222933] flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-white">Official Rossmann Evaluated Leaderboard</h2>
                   <p className="text-xs text-[#94A3B8]">
                     Fixed-origin multi-step benchmarking results across the 10-store cohort.
                   </p>
                 </div>
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#5EEAD4]/10 text-[#5EEAD4] border border-[#5EEAD4]/30">
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30">
                   C1 Certified
                 </span>
               </div>
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-[#94A3B8]">
-                  <thead className="bg-[#141D33]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#1E294B]">
+                  <thead className="bg-[#14181D]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#222933]">
                     <tr>
                       <th className="px-4 py-3">Model Architecture</th>
                       <th className="px-4 py-3">WAPE</th>
@@ -2676,23 +2676,23 @@ export default function DemoDashboardPage() {
                       <th className="px-4 py-3">Evaluation Status</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-[#1E294B]/60">
+                  <tbody className="divide-y divide-[#222933]/60">
                     {MODEL_LEADERBOARD.map((m) => (
                       <tr
                         key={m.model}
                         className={`transition-colors ${
-                          m.isChampion ? "bg-[#4F7CFF]/10 font-medium" : "hover:bg-[#141D33]/40"
+                          m.isChampion ? "bg-[#10B981]/10 font-medium" : "hover:bg-[#14181D]/40"
                         }`}
                       >
                         <td className="px-4 py-3 font-semibold text-white flex items-center gap-2">
                           {m.isChampion && (
-                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#5EEAD4]/20 text-[#5EEAD4] font-bold">
+                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#34D399]/20 text-[#34D399] font-bold">
                               WINNER
                             </span>
                           )}
                           <span>{m.model}</span>
                         </td>
-                        <td className="px-4 py-3 font-bold text-[#5EEAD4]">{m.wape}</td>
+                        <td className="px-4 py-3 font-bold text-[#34D399]">{m.wape}</td>
                         <td className="px-4 py-3">{m.rmspe}</td>
                         <td className="px-4 py-3">{formatMoney(m.maeINR, 2)}</td>
                         <td className="px-4 py-3">{formatMoney(m.rmseINR, 2)}</td>
@@ -2712,15 +2712,15 @@ export default function DemoDashboardPage() {
         {/* ----------------------------------------------------------- */}
         {activeTab === "settings" && (
           <div className="space-y-6">
-            <div className="glass-card p-6 rounded-2xl border border-[#1E294B]">
+            <div className="glass-card p-6 rounded-2xl border border-[#222933]">
               <h2 className="text-base font-bold text-white mb-2">Platform Preferences & Governance</h2>
               <p className="text-xs text-[#94A3B8] mb-6">Configure runtime presentation variables and review regulatory compliance disclosures.</p>
 
               <div className="space-y-4 max-w-xl">
-                <div className="p-4 rounded-xl bg-[#0B1021] border border-[#1E294B]">
+                <div className="p-4 rounded-xl bg-[#101418] border border-[#222933]">
                   <div className="text-xs font-bold text-white mb-1">Active Currency</div>
                   <div className="text-xs text-[#94A3B8] mb-3">
-                    Currently set to <strong className="text-white">{currency} ({CURRENCY_SYMBOLS[currency]})</strong>. Internal database values are canonically stored in INR. Conversions are calculated using the Reserve Bank of India (RBI) reference rate (1 USD = ₹83.25, Nov 2026).
+                    Currently set to <strong className="text-white">{currency} ({CURRENCY_SYMBOLS[currency]})</strong>. Internal database values are canonically stored in INR. Conversions are calculated using the fixed reference conversion rate (1 USD = ₹93).
                   </div>
                   <div className="flex gap-2">
                     {(["INR", "USD"] as ActiveCurrency[]).map((c) => (
@@ -2729,8 +2729,8 @@ export default function DemoDashboardPage() {
                         onClick={() => setCurrency(c)}
                         className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all ${
                           currency === c
-                            ? "bg-[#4F7CFF] text-white"
-                            : "bg-[#141D33] text-[#94A3B8] border border-[#1E294B]"
+                            ? "bg-[#10B981] text-white"
+                            : "bg-[#14181D] text-[#94A3B8] border border-[#222933]"
                         }`}
                       >
                         {c} ({CURRENCY_SYMBOLS[c]})
@@ -2739,17 +2739,17 @@ export default function DemoDashboardPage() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#0B1021] border border-[#1E294B]">
+                <div className="p-4 rounded-xl bg-[#101418] border border-[#222933]">
                   <div className="text-xs font-bold text-white mb-1">Exchange Rate Benchmark Reference</div>
                   <div className="text-xs text-[#94A3B8] space-y-1">
                     <div><strong>Canonical Base:</strong> Indian Rupee (INR ₹)</div>
-                    <div><strong>Benchmark Standard:</strong> 1 USD = ₹83.25 INR</div>
-                    <div><strong>Reference Source:</strong> Reserve Bank of India (RBI) Reference Rate</div>
+                    <div><strong>Conversion Rate:</strong> 1 USD = ₹93 INR</div>
+                    <div><strong>Reference Source:</strong> Fixed Reference Conversion Rate</div>
                     <div><strong>Effective Date:</strong> November 2026 Reference Schedule</div>
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#0B1021] border border-[#1E294B]">
+                <div className="p-4 rounded-xl bg-[#101418] border border-[#222933]">
                   <div className="text-xs font-bold text-white mb-1">Local Storage Data Management</div>
                   <div className="text-xs text-[#94A3B8] mb-3">
                     {customProducts.length} custom user products currently stored in local browser cache.
@@ -2766,7 +2766,7 @@ export default function DemoDashboardPage() {
                   </button>
                 </div>
 
-                <div className="p-4 rounded-xl bg-[#0B1021] border border-[#1E294B]">
+                <div className="p-4 rounded-xl bg-[#101418] border border-[#222933]">
                   <div className="text-xs font-bold text-white mb-1">Academic Project Specifications</div>
                   <div className="text-xs text-[#94A3B8] space-y-1">
                     <div><strong>Project:</strong> Retail Sales Forecasting Using Machine Learning and Time Series Models</div>
