@@ -241,6 +241,132 @@ export async function deleteProductAction(
 }
 
 /**
+ * Bulk import products from CSV with server-side validation and atomic creation.
+ * Enforces max 5,000 rows and Owner/Admin/Staff role.
+ */
+export async function importProductsCSVAction(
+  businessId: string,
+  rows: Array<{
+    sku: string
+    name: string
+    category?: string
+    base_price_inr: number
+    cost_inr: number
+    current_stock: number
+    reorder_level: number
+    lead_time_days?: number
+    description?: string
+    supplier_name?: string
+  }>
+): Promise<{
+  success: boolean
+  importedCount: number
+  failedCount: number
+  errors: string[]
+}> {
+  try {
+    const MAX_SERVER_CSV_ROWS = 5000
+    if (!Array.isArray(rows) || rows.length === 0) {
+      return {
+        success: false,
+        importedCount: 0,
+        failedCount: 0,
+        errors: ['No data rows found in the uploaded CSV file.'],
+      }
+    }
+
+    if (rows.length > MAX_SERVER_CSV_ROWS) {
+      return {
+        success: false,
+        importedCount: 0,
+        failedCount: rows.length,
+        errors: [
+          `Uploaded CSV contains ${rows.length} rows, which exceeds the server limit of ${MAX_SERVER_CSV_ROWS} rows.`,
+        ],
+      }
+    }
+
+    await requireBusinessRole(businessId, ['owner', 'admin', 'staff'])
+    const supabase = await createClient()
+
+    let importedCount = 0
+    let failedCount = 0
+    const errors: string[] = []
+
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i]
+      const rowNum = i + 1
+
+      if (!r.sku || !r.sku.trim()) {
+        failedCount++
+        errors.push(`Row ${rowNum}: Missing product SKU.`)
+        continue
+      }
+
+      if (!r.name || !r.name.trim()) {
+        failedCount++
+        errors.push(`Row ${rowNum}: Missing product name.`)
+        continue
+      }
+
+      const price = Number(r.base_price_inr)
+      if (isNaN(price) || price < 0) {
+        failedCount++
+        errors.push(`Row ${rowNum}: Invalid selling price for SKU "${r.sku}".`)
+        continue
+      }
+
+      const cost = Number(r.cost_inr)
+      if (isNaN(cost) || cost < 0) {
+        failedCount++
+        errors.push(`Row ${rowNum}: Invalid cost price for SKU "${r.sku}".`)
+        continue
+      }
+
+      const stock = Math.round(Number(r.current_stock) || 0)
+      const reorder = Math.round(Number(r.reorder_level) || 0)
+      const leadTime = Math.max(1, Math.round(Number(r.lead_time_days) || 7))
+
+      const { data: rpcRes, error: rpcErr } = await supabase.rpc('create_product_with_cost', {
+        p_business_id: businessId,
+        p_sku: r.sku.trim().toUpperCase(),
+        p_name: r.name.trim(),
+        p_category: r.category?.trim() || 'General',
+        p_base_price_inr: Math.round(price * 100) / 100,
+        p_cost_inr: Math.round(cost * 100) / 100,
+        p_current_stock: Math.max(0, stock),
+        p_reorder_level: Math.max(0, reorder),
+        p_lead_time_days: leadTime,
+        p_description: r.description?.trim() || null,
+        p_supplier_name: r.supplier_name?.trim() || null,
+      })
+
+      if (rpcErr || !rpcRes?.success) {
+        failedCount++
+        errors.push(`Row ${rowNum} (${r.sku}): ${rpcErr?.message || 'Failed to create product.'}`)
+      } else {
+        importedCount++
+      }
+    }
+
+    revalidatePath('/dashboard')
+    return {
+      success: importedCount > 0,
+      importedCount,
+      failedCount,
+      errors: errors.slice(0, 20),
+    }
+  } catch (err: any) {
+    return {
+      success: false,
+      importedCount: 0,
+      failedCount: rows.length,
+      errors: [err.message || 'Product catalog import failed.'],
+    }
+  }
+}
+
+/**
  * Update member's preferred currency in business_members table.
  */
 export async function updatePreferredCurrencyAction(
@@ -257,14 +383,18 @@ export async function updatePreferredCurrencyAction(
       return { success: false, error: 'Unauthenticated.' }
     }
 
-    const { error } = await supabase
-      .from('business_members')
-      .update({ preferred_currency: currency, updated_at: new Date().toISOString() })
-      .eq('business_id', businessId)
-      .eq('user_id', user.id)
+    if (currency !== 'INR' && currency !== 'USD') {
+      return { success: false, error: 'Invalid currency: must be INR or USD.' }
+    }
 
-    if (error) {
-      return { success: false, error: error.message }
+    // Call secure SECURITY DEFINER RPC with auth.uid() validation
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc('update_preferred_currency', {
+      p_business_id: businessId,
+      p_currency: currency,
+    })
+
+    if (rpcErr) {
+      return { success: false, error: rpcErr.message }
     }
 
     return { success: true }
@@ -889,55 +1019,53 @@ export async function createPurchaseOrderAction(
       tries++
     }
 
-    // Insert Purchase Order
-    const { data: newPO, error: poErr } = await supabase
-      .from('purchase_orders')
-      .insert({
-        business_id: businessId,
-        po_number: poNumber,
-        status: 'Draft',
-        total_units: totalUnits,
-        subtotal_inr: Math.round(subtotalINR * 100) / 100,
-        currency: 'INR',
-        notes: payload.notes?.trim() || null,
-        created_by: user.id,
-      })
-      .select('*')
-      .single()
-
-    if (poErr || !newPO) {
-      return { success: false, error: poErr?.message || 'Failed to create purchase order.' }
-    }
-
-    // Insert line items
-    const itemsToInsert = verifiedItems.map((vi) => ({
-      purchase_order_id: newPO.id,
-      business_id: businessId,
+    // Insert Purchase Order and line items atomically via PostgreSQL transaction
+    const itemsPayload = verifiedItems.map((vi) => ({
       product_id: vi.product_id,
-      sku: vi.sku,
-      product_name: vi.product_name,
-      current_stock_snapshot: vi.current_stock_snapshot,
-      reorder_point_snapshot: vi.reorder_point_snapshot,
       suggested_quantity: vi.suggested_quantity,
       unit_cost_inr: vi.unit_cost_inr,
     }))
 
-    const { data: insertedItems, error: itemsErr } = await supabase
-      .from('purchase_order_items')
-      .insert(itemsToInsert)
-      .select('*')
+    const { data: rpcRes, error: rpcErr } = await supabase.rpc('create_purchase_order_atomic', {
+      p_business_id: businessId,
+      p_po_number: poNumber,
+      p_notes: payload.notes?.trim() || null,
+      p_items: itemsPayload,
+    })
 
-    if (itemsErr) {
-      // Cleanup PO if items failed
-      await supabase.from('purchase_orders').delete().eq('id', newPO.id)
-      return { success: false, error: itemsErr.message }
+    if (rpcErr || !rpcRes?.success) {
+      return { success: false, error: rpcErr?.message || 'Failed to create purchase order atomically.' }
     }
+
+    const poId = rpcRes.purchase_order_id
+
+    const { data: createdPO } = await supabase
+      .from('purchase_orders')
+      .select('*')
+      .eq('id', poId)
+      .single()
+
+    const { data: createdItems } = await supabase
+      .from('purchase_order_items')
+      .select('*')
+      .eq('purchase_order_id', poId)
 
     revalidatePath('/dashboard')
     return {
       success: true,
-      purchaseOrder: newPO as DbPurchaseOrder,
-      items: (insertedItems as DbPurchaseOrderItem[]) || [],
+      purchaseOrder: (createdPO || {
+        id: poId,
+        business_id: businessId,
+        po_number: rpcRes.po_number,
+        status: 'Draft',
+        total_units: rpcRes.total_units,
+        subtotal_inr: rpcRes.subtotal_inr,
+        currency: 'INR',
+        notes: payload.notes?.trim() || null,
+        created_by: user.id,
+        created_at: new Date().toISOString(),
+      }) as DbPurchaseOrder,
+      items: (createdItems as DbPurchaseOrderItem[]) || [],
     }
   } catch (err: any) {
     return { success: false, error: err.message || 'Purchase order draft creation failed.' }
