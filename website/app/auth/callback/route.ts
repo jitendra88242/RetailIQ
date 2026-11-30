@@ -12,9 +12,19 @@ export async function GET(request: NextRequest) {
     next = '/reset-password'
   }
 
-  // Enforces trusted canonical origin ('http://127.0.0.1:3000' in local development)
+  // Enforces trusted canonical origin (uses configured NEXT_PUBLIC_SITE_URL or verified request origin)
   function getCanonicalOrigin(req: NextRequest): string {
-    return getTrustedCanonicalOrigin(req) || 'http://127.0.0.1:3000'
+    // Local dev: stay on the exact host the browser used (localhost vs 127.0.0.1 have separate cookies)
+    if (process.env.NODE_ENV !== 'production') {
+      const hostHeader = req.headers.get('host') || ''
+      if (/^(localhost|127\.0\.0\.1):\d+$/.test(hostHeader)) return `http://${hostHeader}`
+    }
+    const trusted = getTrustedCanonicalOrigin(req)
+    if (trusted) return trusted
+    if (process.env.NODE_ENV === 'production') {
+      return req.nextUrl.origin
+    }
+    return 'http://127.0.0.1:3000'
   }
 
   const origin = getCanonicalOrigin(request)

@@ -16,12 +16,11 @@ function ForgotPasswordContent() {
   const [loading, setLoading] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [errorMsg, setErrorMsg] = useState('')
+  const [isLocalDev, setIsLocalDev] = useState(false)
 
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-      window.location.replace(
-        `http://127.0.0.1:${window.location.port || '3000'}${window.location.pathname}${window.location.search}`
-      )
+    if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      setIsLocalDev(true)
     }
   }, [])
 
@@ -76,7 +75,11 @@ function ForgotPasswordContent() {
       // Always show submitted state to protect user privacy (prevent email enumeration)
       setSubmitted(true)
     } catch (err: any) {
-      setErrorMsg(err.message || 'An unexpected error occurred. Please try again.')
+      if (err.message?.includes('Failed to fetch') || err.message?.includes('NetworkError')) {
+        setErrorMsg('Unable to connect to local authentication server (127.0.0.1:54321). Please ensure local Supabase services are running.')
+      } else {
+        setErrorMsg(err.message || 'An unexpected error occurred. Please try again.')
+      }
     } finally {
       setLoading(false)
     }
@@ -111,23 +114,25 @@ function ForgotPasswordContent() {
             <p className="text-xs text-[#94A3B8] leading-relaxed">
               If an account is associated with <strong className="text-white">{email.trim()}</strong>, you will receive an email with instructions to reset your password.
             </p>
-            <div className="p-3.5 rounded-xl bg-[#101418] border border-[#222933] text-xs text-left space-y-1.5">
-              <div className="font-semibold text-white flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
-                Local Development Testing
+            {isLocalDev && (
+              <div className="p-3.5 rounded-xl bg-[#101418] border border-[#222933] text-xs text-left space-y-1.5">
+                <div className="font-semibold text-white flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
+                  Local Development Testing
+                </div>
+                <p className="text-[#94A3B8] text-[11px] leading-relaxed">
+                  Check local mail in Mailpit to access your recovery link:
+                </p>
+                <a
+                  href="http://127.0.0.1:54324"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block text-[#10B981] hover:text-white font-medium underline text-xs pt-1"
+                >
+                  Open Mailpit (http://127.0.0.1:54324) →
+                </a>
               </div>
-              <p className="text-[#94A3B8] text-[11px] leading-relaxed">
-                Check local mail in Mailpit to access your recovery link:
-              </p>
-              <a
-                href="http://127.0.0.1:54324"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-block text-[#10B981] hover:text-white font-medium underline text-xs pt-1"
-              >
-                Open Mailpit (http://127.0.0.1:54324) →
-              </a>
-            </div>
+            )}
 
             <div className="pt-2">
               <Link

@@ -44,22 +44,20 @@ function LoginForm() {
           router.push(`/verify-email?email=${encodeURIComponent(cleanEmail)}`)
           return
         }
+        if (error.message.toLowerCase().includes('invalid login credentials')) {
+          setErrorMsg('Invalid email or password. Please verify your credentials.')
+          setLoading(false)
+          return
+        }
         setErrorMsg(error.message)
         setLoading(false)
         return
       }
 
       if (data?.user) {
-        // If an explicit safe internal non-dashboard redirect was specified (e.g. an invitation link), honor it
-        if (redirectPath && isSafeInternalRedirect(redirectPath) && redirectPath !== '/dashboard') {
-          router.push(redirectPath)
-          router.refresh()
-          return
-        }
-
         // Query user's business memberships to route appropriately:
         // - If user has no business membership -> /onboarding
-        // - If user already has a business membership -> /dashboard
+        // - If user already has a business membership -> /dashboard (or requested redirectPath)
         const { data: memberships, error: memberError } = await supabase
           .from('business_members')
           .select('business_id')
@@ -73,11 +71,23 @@ function LoginForm() {
           return
         }
 
-        const targetPath = (!memberships || memberships.length === 0) ? '/onboarding' : '/dashboard'
+        const hasBusiness = memberships && memberships.length > 0
+        let targetPath = '/dashboard'
+
+        if (!hasBusiness) {
+          targetPath = '/onboarding'
+        } else if (redirectPath && isSafeInternalRedirect(redirectPath)) {
+          targetPath = redirectPath
+        }
+
         window.location.href = targetPath
       }
     } catch (err: any) {
-      setErrorMsg(err.message || 'An unexpected error occurred.')
+      if (err.message?.includes('Failed to fetch') || err.message?.includes('NetworkError')) {
+        setErrorMsg('Unable to connect to local authentication server (127.0.0.1:54321). Please ensure local Supabase services are running.')
+      } else {
+        setErrorMsg(err.message || 'An unexpected error occurred.')
+      }
       setLoading(false)
     }
   }

@@ -360,7 +360,7 @@ export default function ProductForecastView({
             onClick={() => setActiveSubView('forecast')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeSubView === 'forecast'
-                ? 'bg-gradient-to-r from-[#6366F1] to-[#4F46E5] text-white shadow-md shadow-indigo-500/20'
+                ? 'bg-gradient-to-r from-[#10B981] to-[#059669] text-white shadow-md shadow-emerald-500/20'
                 : 'text-slate-400 hover:text-white bg-[#101418]'
             }`}
           >
@@ -370,7 +370,7 @@ export default function ProductForecastView({
             onClick={() => setActiveSubView('history')}
             className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
               activeSubView === 'history'
-                ? 'bg-gradient-to-r from-[#6366F1] to-[#4F46E5] text-white shadow-md shadow-indigo-500/20'
+                ? 'bg-gradient-to-r from-[#10B981] to-[#059669] text-white shadow-md shadow-emerald-500/20'
                 : 'text-slate-400 hover:text-white bg-[#101418]'
             }`}
           >
@@ -417,7 +417,7 @@ export default function ProductForecastView({
             <div className="p-4 rounded-2xl bg-[#0B1120] border border-white/5 shadow-sm">
               <div className="flex items-center justify-between text-xs font-medium text-slate-400">
                 <span>7-Day Predicted Demand</span>
-                <span className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400">
+                <span className="p-1.5 rounded-lg bg-[#10B981]/10 text-[#34D399]">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
                   </svg>
@@ -605,7 +605,7 @@ export default function ProductForecastView({
                           </td>
 
                           <td className="py-3 px-4 text-right whitespace-nowrap">
-                            <span className="font-semibold text-indigo-300">{plan.reorderPoint}</span>
+                            <span className="font-semibold text-[#34D399]">{plan.reorderPoint}</span>
                             <div className="text-[10px] text-slate-500">
                               LTD: {plan.leadTimeDemand} | SS: {plan.safetyStock}
                             </div>
@@ -623,7 +623,7 @@ export default function ProductForecastView({
                                 return (
                                   <div
                                     key={idx}
-                                    className="w-2.5 bg-indigo-500/30 hover:bg-[#34D399] rounded-t transition-all group relative"
+                                    className="w-2.5 bg-[#10B981]/30 hover:bg-[#34D399] rounded-t transition-all group relative"
                                     style={{ height: `${barHeightPct}%` }}
                                   >
                                     <div className="hidden group-hover:block absolute bottom-8 left-1/2 -translate-x-1/2 px-2 py-1 bg-black/90 text-[10px] text-white rounded whitespace-nowrap z-20 pointer-events-none shadow-lg">
@@ -685,7 +685,7 @@ export default function ProductForecastView({
             <div className="p-4 rounded-2xl bg-[#0B1120] border border-white/5 shadow-sm">
               <div className="flex items-center justify-between text-xs font-medium text-slate-400">
                 <span>Total Purchase Orders</span>
-                <span className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400">
+                <span className="p-1.5 rounded-lg bg-[#10B981]/10 text-[#34D399]">
                   <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
                   </svg>
@@ -895,7 +895,7 @@ export default function ProductForecastView({
               <div>
                 <h3 className="text-base font-bold text-white flex items-center gap-2">
                   <span>{selectedProductDetail.name}</span>
-                  <span className="font-mono text-xs text-indigo-400">({selectedProductDetail.sku})</span>
+                  <span className="font-mono text-xs text-[#34D399]">({selectedProductDetail.sku})</span>
                 </h3>
                 <p className="text-xs text-slate-400 mt-0.5">
                   Category: {selectedProductDetail.category} • Data Sufficiency:{' '}
@@ -926,7 +926,7 @@ export default function ProductForecastView({
 
                 <div className="p-3 rounded-xl bg-[#101418] border border-white/5">
                   <span className="text-slate-500 text-[10px] block">Daily Velocity (d)</span>
-                  <span className="text-lg font-bold text-indigo-300 mt-1 block">
+                  <span className="text-lg font-bold text-[#34D399] mt-1 block">
                     {selectedProductDetail.dailyVelocity} units/day
                   </span>
                   <span className="text-[10px] text-slate-400">Average historical run rate</span>
@@ -963,7 +963,7 @@ export default function ProductForecastView({
                 </div>
               </div>
 
-              <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-200 text-[11px] space-y-1">
+              <div className="p-3 rounded-xl bg-[#10B981]/10 border border-[#10B981]/20 text-emerald-200 text-[11px] space-y-1">
                 <div className="font-semibold text-white">Mathematical Replenishment Formula:</div>
                 <div>• Lead Time Demand (LTD) = Daily Velocity ({selectedProductDetail.dailyVelocity}) × Lead Time ({selectedProductDetail.leadTimeDays} days) = <strong>{selectedProductDetail.leadTimeDemand} units</strong></div>
                 <div>• Safety Stock (SS) = <strong>{selectedProductDetail.safetyStock} units</strong></div>
@@ -1159,7 +1159,7 @@ export default function ProductForecastView({
                                 type="checkbox"
                                 checked={isIncluded}
                                 onChange={() => togglePOProduct(item.productId)}
-                                className="rounded border-white/20 text-indigo-600 focus:ring-0 cursor-pointer"
+                                className="rounded border-white/20 text-emerald-500 focus:ring-0 cursor-pointer"
                               />
                             </td>
                             <td className="py-2 px-3 font-mono font-semibold text-slate-200 print:text-black">
@@ -1293,7 +1293,7 @@ export default function ProductForecastView({
                     type="button"
                     onClick={handleSaveDraft}
                     disabled={isSavingDraft || draftSelectedPlans.length === 0}
-                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#4F46E5] hover:from-[#4F46E5] hover:to-[#4338CA] text-white text-xs font-bold shadow-lg shadow-indigo-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] text-white text-xs font-bold shadow-lg shadow-emerald-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
                   >
                     {isSavingDraft && (
                       <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />

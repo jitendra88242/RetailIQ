@@ -2,15 +2,6 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 
 export async function updateSession(request: NextRequest) {
-  // Canonicalize localhost:3000 to 127.0.0.1:3000 in local development
-  // to avoid origin/cookie segregation between localhost and 127.0.0.1
-  const host = request.headers.get('host') || ''
-  if (host.startsWith('localhost:3000')) {
-    const canonicalUrl = request.nextUrl.clone()
-    canonicalUrl.hostname = '127.0.0.1'
-    return NextResponse.redirect(canonicalUrl)
-  }
-
   let supabaseResponse = NextResponse.next({
     request,
   })

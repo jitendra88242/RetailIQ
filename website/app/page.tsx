@@ -383,7 +383,7 @@ export default function Home() {
           {/* Primary CTA Buttons */}
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-14 entrance-hero-cta">
             <Link
-              href="/dashboard"
+              href="/demo"
               className="w-full sm:w-auto px-8 py-3.5 rounded-xl font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-lg shadow-[#10B981]/30 transition-all flex items-center justify-center gap-2"
             >
               <span>Explore Interactive Dashboard</span>
@@ -1093,7 +1093,7 @@ export default function Home() {
 
           <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mb-12">
             <Link
-              href="/dashboard"
+              href="/demo"
               className="px-8 py-3.5 rounded-xl font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-lg shadow-[#10B981]/30 transition-all"
             >
               Launch Interactive Dashboard

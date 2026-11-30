@@ -1,10 +1,32 @@
 'use client'
 
-import React, { useState, useMemo, useRef } from 'react'
-import { DbSale, recordSaleAction, importSalesCSVAction, deleteSaleAction, seedDemoSalesAction } from '../actions'
+import React, { useState, useMemo, useRef, useEffect } from 'react'
+import {
+  DbSale,
+  recordSaleAction,
+  importSalesCSVAction,
+  deleteSaleAction,
+  seedDemoSalesAction,
+  getBusinessProducts,
+} from '../actions'
 import { ActiveCurrency, CURRENCY_SYMBOLS, convertFromCanonicalINR, convertToCanonicalINR } from '@/lib/currency'
 import { MemberRole } from '@/lib/auth'
-import { parseCSVLine, parseCSVText, sanitizeCSVCell } from '@/lib/security'
+import { sanitizeCSVCell } from '@/lib/security'
+import {
+  parseCSVWithBOM,
+  detectColumnsWithConfidence,
+  detectDateOrder,
+  DateOrder,
+  SALES_COLUMNS,
+  normalizeSKU,
+  cleanInteger,
+  cleanNumber,
+  cleanDate,
+  normalizeSalesChannel,
+  generateCSVErrorReport,
+  downloadCSVErrorReport,
+  RowImportError,
+} from '@/lib/csv-import'
 
 export interface SKUItemProp {
   id: string
@@ -31,9 +53,11 @@ interface SalesManagementTabProps {
   onSaleDeleted: (saleId: string) => void
   onRefreshSales: () => void
   isReadOnlyViewer: boolean
+  onRefreshProducts?: () => Promise<void> | void
 }
 
 interface ParsedCSVRow {
+  rowNumber: number
   skuOrName: string
   saleDate: string
   quantity: number
@@ -43,6 +67,182 @@ interface ParsedCSVRow {
   isValid: boolean
   matchedProductName?: string
   errorMessage?: string
+  originalParts?: string[]
+}
+
+/**
+ * Evaluates parsed raw CSV rows against catalog items according to a given column mapping and date format order.
+ */
+function parseSalesRowsFromMapping(
+  allRows: string[][],
+  mapping: Record<string, number>,
+  catalogItems: SKUItemProp[],
+  dateOrder: DateOrder = 'DMY'
+): ParsedCSVRow[] {
+  if (!allRows || allRows.length < 2) return []
+
+  const skuIdx = mapping.skuOrName ?? -1
+  const dateIdx = mapping.date ?? -1
+  const qtyIdx = mapping.quantity ?? -1
+  const priceIdx = mapping.price ?? -1
+  const channelIdx = mapping.channel ?? -1
+  const notesIdx = mapping.notes ?? -1
+
+  // Build product lookups using normalized SKUs and lowercase names
+  const skuMap = new Map<string, SKUItemProp>()
+  const nameMap = new Map<string, SKUItemProp>()
+  for (const p of catalogItems) {
+    skuMap.set(normalizeSKU(p.sku), p)
+    nameMap.set(p.name.toLowerCase().trim(), p)
+  }
+
+  const rows: ParsedCSVRow[] = []
+  for (let i = 1; i < allRows.length; i++) {
+    const parts = allRows[i]
+    if (parts.length === 1 && !parts[0].trim()) continue
+    const rowNum = i + 1
+
+    const rawIdentifier = skuIdx !== -1 && parts[skuIdx] ? parts[skuIdx].trim() : ''
+    const normIdentifier = normalizeSKU(rawIdentifier)
+
+    const rawQtyStr = qtyIdx !== -1 ? parts[qtyIdx] : ''
+    const rawQty = cleanInteger(rawQtyStr, NaN)
+
+    const rawDateStr = dateIdx !== -1 && parts[dateIdx] ? parts[dateIdx].trim() : ''
+    let cleanedDate = new Date().toISOString().split('T')[0]
+    let dateError: string | null = null
+    if (rawDateStr) {
+      const parsedD = cleanDate(rawDateStr, dateOrder)
+      if (parsedD) {
+        cleanedDate = parsedD
+      } else {
+        dateError = `Invalid date format '${rawDateStr}'`
+        cleanedDate = rawDateStr
+      }
+    }
+
+    const rawPriceStr = priceIdx !== -1 && parts[priceIdx] ? parts[priceIdx] : undefined
+    const rawPrice = rawPriceStr !== undefined && String(rawPriceStr).trim() !== '' ? cleanNumber(rawPriceStr, NaN) : undefined
+    let priceError: string | null = null
+    if (rawPrice !== undefined && (isNaN(rawPrice) || rawPrice < 0)) {
+      priceError = 'Unit price must be a valid non-negative number'
+    }
+
+    const rawChannel = channelIdx !== -1 && parts[channelIdx] ? parts[channelIdx].trim() : 'In-Store'
+    const normalizedChannel = normalizeSalesChannel(rawChannel)
+    const rawNotes = notesIdx !== -1 && parts[notesIdx] ? parts[notesIdx].trim() : ''
+
+    if (skuIdx === -1) {
+      rows.push({
+        rowNumber: rowNum,
+        skuOrName: rawIdentifier,
+        saleDate: cleanedDate,
+        quantity: isNaN(rawQty) ? 0 : rawQty,
+        isValid: false,
+        errorMessage: 'SKU / Product column not mapped',
+        originalParts: parts,
+      })
+      continue
+    }
+
+    if (!rawIdentifier) {
+      rows.push({
+        rowNumber: rowNum,
+        skuOrName: '',
+        saleDate: cleanedDate,
+        quantity: 0,
+        isValid: false,
+        errorMessage: 'Missing SKU or Product Name',
+        originalParts: parts,
+      })
+      continue
+    }
+
+    const matched = skuMap.get(normIdentifier) || nameMap.get(rawIdentifier.toLowerCase())
+    if (!matched) {
+      rows.push({
+        rowNumber: rowNum,
+        skuOrName: rawIdentifier,
+        saleDate: cleanedDate,
+        quantity: isNaN(rawQty) ? 0 : rawQty,
+        isValid: false,
+        errorMessage: `Product '${rawIdentifier}' not found in catalog`,
+        originalParts: parts,
+      })
+      continue
+    }
+
+    if (qtyIdx === -1) {
+      rows.push({
+        rowNumber: rowNum,
+        skuOrName: rawIdentifier,
+        saleDate: cleanedDate,
+        quantity: 0,
+        isValid: false,
+        matchedProductName: matched.name,
+        errorMessage: 'Quantity column not mapped',
+        originalParts: parts,
+      })
+      continue
+    }
+
+    if (isNaN(rawQty) || rawQty <= 0) {
+      rows.push({
+        rowNumber: rowNum,
+        skuOrName: rawIdentifier,
+        saleDate: cleanedDate,
+        quantity: 0,
+        isValid: false,
+        matchedProductName: matched.name,
+        errorMessage: 'Quantity must be a positive whole number',
+        originalParts: parts,
+      })
+      continue
+    }
+
+    if (dateError) {
+      rows.push({
+        rowNumber: rowNum,
+        skuOrName: rawIdentifier,
+        saleDate: cleanedDate,
+        quantity: rawQty,
+        isValid: false,
+        matchedProductName: matched.name,
+        errorMessage: dateError,
+        originalParts: parts,
+      })
+      continue
+    }
+
+    if (priceError) {
+      rows.push({
+        rowNumber: rowNum,
+        skuOrName: rawIdentifier,
+        saleDate: cleanedDate,
+        quantity: rawQty,
+        isValid: false,
+        matchedProductName: matched.name,
+        errorMessage: priceError,
+        originalParts: parts,
+      })
+      continue
+    }
+
+    rows.push({
+      rowNumber: rowNum,
+      skuOrName: rawIdentifier,
+      saleDate: cleanedDate,
+      quantity: rawQty,
+      unitPriceINR: rawPrice !== undefined && !isNaN(rawPrice) ? rawPrice : matched.basePriceINR,
+      channel: normalizedChannel,
+      notes: rawNotes,
+      isValid: true,
+      matchedProductName: matched.name,
+      originalParts: parts,
+    })
+  }
+
+  return rows
 }
 
 export default function SalesManagementTab({
@@ -57,7 +257,58 @@ export default function SalesManagementTab({
   onSaleDeleted,
   onRefreshSales,
   isReadOnlyViewer,
+  onRefreshProducts,
 }: SalesManagementTabProps) {
+  // Local catalog synchronized with parent products prop + refresh action
+  const [catalog, setCatalog] = useState<SKUItemProp[]>(products)
+  useEffect(() => {
+    setCatalog(products)
+  }, [products])
+
+  const refreshCatalog = async () => {
+    try {
+      if (onRefreshProducts) {
+        await onRefreshProducts()
+      }
+      const res = await getBusinessProducts(businessId)
+      if (res.success && res.products) {
+        setCatalog(
+          res.products.map((p) => ({
+            id: p.id,
+            sku: p.sku,
+            name: p.name,
+            category: p.category,
+            basePriceINR: Number(p.base_price_inr),
+            costINR: Number(p.cost_inr || 0),
+            currentStock: p.current_stock,
+            leadTimeDays: p.lead_time_days,
+            safetyStock: p.safety_stock,
+            reorderLevel: p.reorder_level,
+          }))
+        )
+        const freshCatalog: SKUItemProp[] = res.products.map((p) => ({
+          id: p.id,
+          sku: p.sku,
+          name: p.name,
+          category: p.category,
+          basePriceINR: Number(p.base_price_inr),
+          costINR: Number(p.cost_inr || 0),
+          currentStock: p.current_stock,
+          leadTimeDays: p.lead_time_days,
+          safetyStock: p.safety_stock,
+          reorderLevel: p.reorder_level,
+        }))
+        setCatalog(freshCatalog)
+        if (csvRawRows.length > 0) {
+          const updated = parseSalesRowsFromMapping(csvRawRows, columnMapping, freshCatalog, dateOrder)
+          setParsedRows(updated)
+        }
+      }
+    } catch (err) {
+      console.error('Failed to sync catalog in sales tab:', err)
+    }
+  }
+
   // Filter & Search state
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedChannel, setSelectedChannel] = useState<string>('All')
@@ -72,7 +323,7 @@ export default function SalesManagementTab({
   const [actionSuccess, setActionSuccess] = useState<string | null>(null)
 
   // Manual Sale Form State
-  const [formProductId, setFormProductId] = useState<string>(products[0]?.id || '')
+  const [formProductId, setFormProductId] = useState<string>(catalog[0]?.id || '')
   const [formDate, setFormDate] = useState<string>(() => new Date().toISOString().split('T')[0])
   const [formQuantity, setFormQuantity] = useState<number>(1)
   const [formUnitPrice, setFormUnitPrice] = useState<string>('')
@@ -84,13 +335,22 @@ export default function SalesManagementTab({
   // CSV Import State
   const fileInputRef = useRef<HTMLInputElement>(null)
   const currentBatchIdRef = useRef<string>('')
+  const csvHeadersRef = useRef<string[]>([])
   const [csvFileName, setCsvFileName] = useState<string>('')
+  const [csvHeaders, setCsvHeaders] = useState<string[]>([])
+  const [csvRawRows, setCsvRawRows] = useState<string[][]>([])
+  const [columnMapping, setColumnMapping] = useState<Record<string, number>>({})
+  const [showColumnMapping, setShowColumnMapping] = useState<boolean>(false)
+  const [uncertainColumns, setUncertainColumns] = useState<string[]>([])
+  const [dateOrder, setDateOrder] = useState<DateOrder>('DMY')
+  const [isDateAmbiguous, setIsDateAmbiguous] = useState<boolean>(false)
   const [parsedRows, setParsedRows] = useState<ParsedCSVRow[]>([])
   const [csvDeductStock, setCsvDeductStock] = useState<boolean>(false)
   const [isImporting, setIsImporting] = useState(false)
   const [importSummary, setImportSummary] = useState<{
     imported: number
     failed: number
+    skippedDuplicates?: number
     errors: string[]
   } | null>(null)
 
@@ -99,8 +359,8 @@ export default function SalesManagementTab({
 
   // Auto-fill unit price when product selection changes
   const selectedProduct = useMemo(() => {
-    return products.find((p) => p.id === formProductId) || products[0]
-  }, [formProductId, products])
+    return catalog.find((p) => p.id === formProductId) || catalog[0]
+  }, [formProductId, catalog])
 
   const effectiveFormUnitPrice = useMemo(() => {
     if (formUnitPrice !== '') return formUnitPrice
@@ -113,7 +373,7 @@ export default function SalesManagementTab({
   const openRecordModal = () => {
     setActionError(null)
     setActionSuccess(null)
-    const initialProd = products[0]
+    const initialProd = catalog[0]
     setFormProductId(initialProd?.id || '')
     setFormDate(new Date().toISOString().split('T')[0])
     setFormQuantity(1)
@@ -133,7 +393,7 @@ export default function SalesManagementTab({
   const handleProductSelectChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const pId = e.target.value
     setFormProductId(pId)
-    const prod = products.find((p) => p.id === pId)
+    const prod = catalog.find((p) => p.id === pId)
     if (prod) {
       const inActiveCur = convertFromCanonicalINR(prod.basePriceINR, currency)
       setFormUnitPrice(String(Math.round(inActiveCur * 100) / 100))
@@ -172,7 +432,7 @@ export default function SalesManagementTab({
       if (!result.success) {
         setActionError(result.error || 'Failed to record sale.')
       } else {
-        const prod = products.find((p) => p.id === formProductId)
+        const prod = catalog.find((p) => p.id === formProductId)
         const newSaleObj: DbSale = {
           id: result.saleId || `temp-${Date.now()}`,
           business_id: businessId,
@@ -201,7 +461,54 @@ export default function SalesManagementTab({
     }
   }
 
-  // Handle CSV File Selection & Client-Side Parsing
+  // Evaluates breakdown of parsed rows before import
+  const previewMetrics = useMemo(() => {
+    let validCount = 0
+    let invalidCount = 0
+    let missingFields = 0
+    let invalidDates = 0
+    let invalidQtys = 0
+    let invalidPrices = 0
+    let notInCatalog = 0
+
+    const seenRows = new Set<string>()
+    let inFileDataDuplicates = 0
+
+    for (const r of parsedRows) {
+      if (r.isValid) validCount++
+      else {
+        invalidCount++
+        const msg = (r.errorMessage || '').toLowerCase()
+        if (msg.includes('missing') || msg.includes('not mapped')) missingFields++
+        else if (msg.includes('date')) invalidDates++
+        else if (msg.includes('quantity')) invalidQtys++
+        else if (msg.includes('price')) invalidPrices++
+        else if (msg.includes('not found')) notInCatalog++
+      }
+
+      // Check for exact duplicate rows within the CSV file
+      const rowSignature = [r.skuOrName, r.saleDate, r.quantity, r.unitPriceINR ?? '', r.channel ?? '', r.notes ?? ''].join('|')
+      if (seenRows.has(rowSignature)) {
+        inFileDataDuplicates++
+      } else {
+        seenRows.add(rowSignature)
+      }
+    }
+
+    return {
+      total: parsedRows.length,
+      validCount,
+      invalidCount,
+      missingFields,
+      invalidDates,
+      invalidQtys,
+      invalidPrices,
+      notInCatalog,
+      inFileDataDuplicates,
+    }
+  }, [parsedRows])
+
+  // Handle CSV File Selection & Intelligent Parsing
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
     if (!file) return
@@ -224,7 +531,7 @@ export default function SalesManagementTab({
       const text = event.target?.result as string
       if (!text) return
 
-      const allRows = parseCSVText(text)
+      const allRows = parseCSVWithBOM(text)
       if (allRows.length < 2) {
         setActionError('CSV must include a header line and at least one data row.')
         return
@@ -235,87 +542,104 @@ export default function SalesManagementTab({
         return
       }
 
-      const header = allRows[0].map((h) => h.toLowerCase().trim())
-      const skuIdx = header.findIndex((h) => h === 'sku' || h === 'product' || h === 'product_sku' || h === 'name')
-      const dateIdx = header.findIndex((h) => h === 'date' || h === 'sale_date' || h === 'saledate')
-      const qtyIdx = header.findIndex((h) => h === 'quantity' || h === 'qty' || h === 'units')
-      const priceIdx = header.findIndex((h) => h === 'price' || h === 'unit_price' || h === 'unitprice')
-      const channelIdx = header.findIndex((h) => h === 'channel')
-      const notesIdx = header.findIndex((h) => h === 'notes' || h === 'note')
+      const headers = allRows[0]
+      csvHeadersRef.current = headers
+      setCsvHeaders(headers)
+      setCsvRawRows(allRows)
 
-      if (skuIdx === -1 || qtyIdx === -1) {
-        setActionError('CSV must contain at least "sku" (or "product") and "quantity" columns.')
-        return
+      const { mapping: colMap, uncertain } = detectColumnsWithConfidence(headers, SALES_COLUMNS)
+      setColumnMapping(colMap)
+      setUncertainColumns(uncertain)
+
+      // Intelligent Date Order Detection
+      let detectedOrder: DateOrder = 'DMY'
+      if (colMap.date !== -1) {
+        const sampleDateVals = allRows.slice(1).map((r) => r[colMap.date]).filter(Boolean)
+        const dateConfidence = detectDateOrder(sampleDateVals)
+        if (dateConfidence === 'ambiguous') {
+          setIsDateAmbiguous(true)
+          detectedOrder = 'DMY'
+        } else if (dateConfidence === 'MDY') {
+          setIsDateAmbiguous(false)
+          detectedOrder = 'MDY'
+        } else {
+          setIsDateAmbiguous(false)
+          detectedOrder = 'DMY'
+        }
+      } else {
+        setIsDateAmbiguous(false)
+      }
+      setDateOrder(detectedOrder)
+
+      // If required columns were not detected automatically or loose match, open mapping UI
+      if (colMap.skuOrName === -1 || colMap.quantity === -1 || uncertain.length > 0) {
+        setShowColumnMapping(true)
+      } else {
+        setShowColumnMapping(false)
       }
 
-      // Build product lookups
-      const skuMap = new Map<string, SKUItemProp>()
-      const nameMap = new Map<string, SKUItemProp>()
-      for (const p of products) {
-        skuMap.set(p.sku.toUpperCase().trim(), p)
-        nameMap.set(p.name.toLowerCase().trim(), p)
-      }
-
-      const rows: ParsedCSVRow[] = []
-      for (let i = 1; i < allRows.length; i++) {
-        const parts = allRows[i]
-        const rawIdentifier = parts[skuIdx] || ''
-        const rawQty = parseInt(parts[qtyIdx], 10)
-        const rawDate = dateIdx !== -1 && parts[dateIdx] ? parts[dateIdx] : new Date().toISOString().split('T')[0]
-        const rawPrice = priceIdx !== -1 && parts[priceIdx] ? parseFloat(parts[priceIdx]) : undefined
-        const rawChannel = channelIdx !== -1 && parts[channelIdx] ? parts[channelIdx] : 'In-Store'
-        const rawNotes = notesIdx !== -1 && parts[notesIdx] ? parts[notesIdx] : ''
-
-        if (!rawIdentifier) {
-          rows.push({
-            skuOrName: '',
-            saleDate: rawDate,
-            quantity: 0,
-            isValid: false,
-            errorMessage: 'Missing SKU or Product Name',
-          })
-          continue
-        }
-
-        const matched = skuMap.get(rawIdentifier.toUpperCase()) || nameMap.get(rawIdentifier.toLowerCase())
-        if (!matched) {
-          rows.push({
-            skuOrName: rawIdentifier,
-            saleDate: rawDate,
-            quantity: isNaN(rawQty) ? 0 : rawQty,
-            isValid: false,
-            errorMessage: `Product '${rawIdentifier}' not found in catalog`,
-          })
-          continue
-        }
-
-        if (isNaN(rawQty) || rawQty <= 0) {
-          rows.push({
-            skuOrName: rawIdentifier,
-            saleDate: rawDate,
-            quantity: 0,
-            isValid: false,
-            matchedProductName: matched.name,
-            errorMessage: 'Quantity must be a positive number',
-          })
-          continue
-        }
-
-        rows.push({
-          skuOrName: rawIdentifier,
-          saleDate: rawDate,
-          quantity: rawQty,
-          unitPriceINR: rawPrice !== undefined && !isNaN(rawPrice) ? rawPrice : matched.basePriceINR,
-          channel: rawChannel,
-          notes: rawNotes,
-          isValid: true,
-          matchedProductName: matched.name,
-        })
-      }
-
+      const rows = parseSalesRowsFromMapping(allRows, colMap, catalog, detectedOrder)
       setParsedRows(rows)
     }
     reader.readAsText(file)
+  }
+
+  // Handle manual date format confirmation change
+  const handleDateOrderChange = (newOrder: DateOrder) => {
+    setDateOrder(newOrder)
+    if (csvRawRows.length > 0) {
+      const updatedRows = parseSalesRowsFromMapping(csvRawRows, columnMapping, catalog, newOrder)
+      setParsedRows(updatedRows)
+    }
+  }
+
+  // Handle manual column mapping change
+  const handleMappingChange = (key: string, colIdx: number) => {
+    const nextMapping = { ...columnMapping, [key]: colIdx }
+    setColumnMapping(nextMapping)
+    if (uncertainColumns.includes(key)) {
+      setUncertainColumns((prev) => prev.filter((k) => k !== key))
+    }
+    let activeOrder = dateOrder
+    if (key === 'date') {
+      if (colIdx !== -1) {
+        const sampleDateVals = csvRawRows.slice(1).map((r) => r[colIdx]).filter(Boolean)
+        const detected = detectDateOrder(sampleDateVals)
+        if (detected === 'ambiguous') {
+          setIsDateAmbiguous(true)
+        } else if (detected === 'MDY') {
+          setIsDateAmbiguous(false)
+          activeOrder = 'MDY'
+          setDateOrder('MDY')
+        } else {
+          setIsDateAmbiguous(false)
+          activeOrder = 'DMY'
+          setDateOrder('DMY')
+        }
+      } else {
+        setIsDateAmbiguous(false)
+      }
+    }
+    if (csvRawRows.length > 0) {
+      const updatedRows = parseSalesRowsFromMapping(csvRawRows, nextMapping, catalog, activeOrder)
+      setParsedRows(updatedRows)
+    }
+  }
+
+  // Download CSV Error Report
+  const handleDownloadErrorReport = () => {
+    const errorRows = parsedRows.filter((r) => !r.isValid)
+    if (errorRows.length === 0) return
+
+    const errorsData: RowImportError[] = errorRows.map((r) => ({
+      rowNumber: r.rowNumber,
+      identifier: r.skuOrName || 'Unmapped',
+      errorMessage: r.errorMessage || 'Invalid row',
+      originalValues: r.originalParts,
+    }))
+
+    const csvContent = generateCSVErrorReport(errorsData, csvHeaders.length > 0 ? csvHeaders : csvHeadersRef.current)
+    downloadCSVErrorReport(csvContent, `sales-import-errors-${Date.now()}.csv`)
   }
 
   // Execute CSV Import
@@ -343,13 +667,26 @@ export default function SalesManagementTab({
       setImportSummary({
         imported: result.importedCount,
         failed: result.failedCount,
+        skippedDuplicates: result.skippedDuplicatesCount,
         errors: result.errors,
       })
 
       if (result.success && result.importedCount > 0) {
         onSalesImported()
-        setActionSuccess(`Successfully imported ${result.importedCount} sales transactions.`)
-        setTimeout(() => setActionSuccess(null), 5000)
+        if (csvDeductStock) {
+          refreshCatalog()
+        }
+        if (result.failedCount === 0) {
+          setActionSuccess(`All ${result.importedCount} transactions imported successfully.`)
+          setTimeout(() => setActionSuccess(null), 5000)
+        } else {
+          // Partial import: never show false full success
+          setActionError(
+            `Partial Import: ${result.importedCount} saved, ${result.failedCount} skipped or failed. Review details below.`
+          )
+        }
+      } else if (!result.success && result.duplicate) {
+        setActionError('Duplicate import prevented: identical transactions already exist.')
       }
     } catch (err: any) {
       setActionError(err.message || 'Import failed.')
@@ -578,7 +915,7 @@ export default function SalesManagementTab({
             <>
               <button
                 onClick={openRecordModal}
-                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#4F46E5] hover:from-[#4F46E5] hover:to-[#4338CA] text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 flex items-center gap-2 transition-all cursor-pointer"
+                className="px-3.5 py-2 rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] text-white text-xs font-semibold shadow-lg shadow-emerald-500/20 flex items-center gap-2 transition-all cursor-pointer"
               >
                 <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 4v16m8-8H4" />
@@ -591,6 +928,7 @@ export default function SalesManagementTab({
                   setParsedRows([])
                   setCsvFileName('')
                   setImportSummary(null)
+                  refreshCatalog()
                   setIsImportModalOpen(true)
                 }}
                 className="px-3.5 py-2 rounded-xl bg-[#101418] hover:bg-[#1E293B] text-slate-200 border border-[#222933] text-xs font-semibold flex items-center gap-2 transition-all cursor-pointer"
@@ -635,7 +973,7 @@ export default function SalesManagementTab({
         <div className="p-4 rounded-2xl bg-[#0B1120] border border-white/5 shadow-sm">
           <div className="flex items-center justify-between text-xs font-medium text-slate-400">
             <span>Total Units Sold</span>
-            <span className="p-1.5 rounded-lg bg-indigo-500/10 text-indigo-400">
+            <span className="p-1.5 rounded-lg bg-[#10B981]/10 text-[#34D399]">
               <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
               </svg>
@@ -787,7 +1125,7 @@ export default function SalesManagementTab({
                         <div className="flex items-center gap-2 mt-2">
                           <button
                             onClick={openRecordModal}
-                            className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-xs cursor-pointer"
+                            className="px-3 py-1.5 rounded-lg bg-[#10B981] hover:bg-[#059669] text-white font-medium text-xs cursor-pointer"
                           >
                             Record First Sale
                           </button>
@@ -831,7 +1169,7 @@ export default function SalesManagementTab({
                           sale.channel === 'Online'
                             ? 'bg-sky-500/10 text-sky-400 border-sky-500/20'
                             : sale.channel === 'Wholesale'
-                            ? 'bg-purple-500/10 text-purple-400 border-purple-500/20'
+                            ? 'bg-teal-500/10 text-teal-300 border-teal-500/20'
                             : sale.channel === 'In-Store'
                             ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                             : 'bg-slate-500/10 text-slate-400 border-slate-500/20'
@@ -991,15 +1329,15 @@ export default function SalesManagementTab({
               </div>
 
               {/* Deduct Stock Checkbox */}
-              <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-start gap-2.5">
+              <div className="p-3 rounded-xl bg-[#10B981]/10 border border-[#10B981]/20 flex items-start gap-2.5">
                 <input
                   type="checkbox"
                   id="deductStockToggle"
                   checked={formDeductStock}
                   onChange={(e) => setFormDeductStock(e.target.checked)}
-                  className="mt-0.5 rounded border-indigo-400 text-indigo-600 focus:ring-0 cursor-pointer"
+                  className="mt-0.5 rounded border-[#10B981] text-[#10B981] focus:ring-0 cursor-pointer"
                 />
-                <label htmlFor="deductStockToggle" className="text-[11px] text-indigo-200 cursor-pointer">
+                <label htmlFor="deductStockToggle" className="text-[11px] text-emerald-200 cursor-pointer">
                   <strong>Automatically deduct from current inventory</strong>
                   <br />
                   Decreases available stock in the catalog by {formQuantity} {formQuantity === 1 ? 'unit' : 'units'}.
@@ -1032,7 +1370,7 @@ export default function SalesManagementTab({
                 <button
                   type="submit"
                   disabled={isSubmittingRecord}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#6366F1] to-[#4F46E5] hover:from-[#4F46E5] hover:to-[#4338CA] text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#047857] text-white text-xs font-semibold shadow-lg shadow-emerald-500/20 flex items-center gap-2 cursor-pointer disabled:opacity-50"
                 >
                   {isSubmittingRecord && (
                     <span className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
@@ -1064,22 +1402,32 @@ export default function SalesManagementTab({
 
             <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
               {/* Instructions & Template Download */}
-              <div className="p-3.5 rounded-xl bg-[#101418] border border-white/5 flex items-center justify-between">
+              <div className="p-3.5 rounded-xl bg-[#101418] border border-white/5 flex items-center justify-between gap-3">
                 <div>
-                  <span className="text-slate-300 font-semibold block">Expected CSV Columns:</span>
+                  <span className="text-slate-300 font-semibold block">Expected CSV Columns (Flexible):</span>
                   <code className="text-[11px] text-[#34D399] font-mono mt-0.5 block">
-                    sku, date, quantity, unit_price, channel, notes
+                    sku (or product_code/name), date, quantity, price, channel, notes
                   </code>
                 </div>
-                <button
-                  onClick={handleDownloadTemplate}
-                  className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-[#222933] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
-                  </svg>
-                  <span>Template</span>
-                </button>
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <button
+                    type="button"
+                    onClick={refreshCatalog}
+                    className="px-2.5 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-[#34D399] border border-emerald-500/20 text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                    title="Reload catalog products from database"
+                  >
+                    <span>↻ Sync Catalog ({catalog.length})</span>
+                  </button>
+                  <button
+                    onClick={handleDownloadTemplate}
+                    className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 text-slate-200 border border-[#222933] text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer"
+                  >
+                    <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                    </svg>
+                    <span>Template</span>
+                  </button>
+                </div>
               </div>
 
               {/* File Upload Zone */}
@@ -1094,7 +1442,7 @@ export default function SalesManagementTab({
                   accept=".csv,text/csv"
                   className="hidden"
                 />
-                <div className="w-10 h-10 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto mb-2">
+                <div className="w-10 h-10 rounded-full bg-emerald-500/10 text-[#34D399] flex items-center justify-center mx-auto mb-2">
                   <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
                   </svg>
@@ -1106,20 +1454,135 @@ export default function SalesManagementTab({
                     'Click to select or drag and drop your CSV sales file'
                   )}
                 </div>
-                <p className="text-[11px] text-slate-500 mt-1">UTF-8 encoded comma-separated values (.csv)</p>
+                <p className="text-[11px] text-slate-500 mt-1">UTF-8 encoded comma, semicolon, or tab delimited (.csv)</p>
               </div>
+
+              {/* Column Mapping Section */}
+              {csvHeaders.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-[#101418] border border-[#222933] space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="text-xs font-semibold text-white">Column Mapping</span>
+                      {(columnMapping.skuOrName === -1 || columnMapping.quantity === -1) ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-300 border border-rose-500/20">
+                          Action Required: Map required columns
+                        </span>
+                      ) : uncertainColumns.length > 0 ? (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/20">
+                          Confirmation Required: Loose matches ({uncertainColumns.join(', ')})
+                        </span>
+                      ) : (
+                        <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                          Auto-detected ({Object.values(columnMapping).filter((v) => v !== -1).length} mapped)
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowColumnMapping((prev) => !prev)}
+                      className="text-[11px] font-medium text-[#34D399] hover:underline cursor-pointer"
+                    >
+                      {showColumnMapping ? 'Hide Column Mapping' : 'Customize Mapping ⚙'}
+                    </button>
+                  </div>
+
+                  {showColumnMapping && (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2.5 border-t border-[#222933]">
+                      {SALES_COLUMNS.map((col) => {
+                        const currentIdx = columnMapping[col.key] ?? -1;
+                        const isUncertain = uncertainColumns.includes(col.key);
+                        return (
+                          <div key={col.key} className="space-y-1">
+                            <label className="block text-[11px] font-semibold text-slate-300">
+                              {col.label} {col.required && <span className="text-rose-400">*</span>}
+                              {isUncertain && (
+                                <span className="ml-1 text-[10px] text-amber-400 font-normal">
+                                  (Loose match — please confirm)
+                                </span>
+                              )}
+                            </label>
+                            <select
+                              value={currentIdx}
+                              onChange={(e) => handleMappingChange(col.key, parseInt(e.target.value, 10))}
+                              className={`w-full bg-[#0B1120] border rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#34D399]/50 cursor-pointer ${
+                                isUncertain ? 'border-amber-500/50' : 'border-[#222933]'
+                              }`}
+                            >
+                              <option value={-1}>-- {col.required ? 'Select Column (Required)' : 'Ignore / Unmapped'} --</option>
+                              {csvHeaders.map((headerName, idx) => (
+                                <option key={idx} value={idx}>
+                                  Column {idx + 1}: {headerName}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Date Format Confirmation Card */}
+              {csvHeaders.length > 0 && columnMapping.date !== -1 && (
+                <div
+                  className={`p-3 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs ${
+                    isDateAmbiguous ? 'bg-amber-500/10 border-amber-500/30' : 'bg-[#101418] border-[#222933]'
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <span className="text-base leading-none mt-0.5">{isDateAmbiguous ? '⚠️' : '📅'}</span>
+                    <div>
+                      <span className="font-semibold text-white block">
+                        {isDateAmbiguous
+                          ? 'Ambiguous Date Format Detected (e.g. 03/04/2026)'
+                          : 'Date Format Configuration'}
+                      </span>
+                      <p className="text-[11px] text-slate-400 mt-0.5">
+                        {isDateAmbiguous
+                          ? 'Dates with both day and month <= 12 can be either April 3 or March 4. Confirm format:'
+                          : 'Ensure transaction dates are correctly mapped to your calendar convention.'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 flex-shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => handleDateOrderChange('DMY')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+                        dateOrder === 'DMY'
+                          ? 'bg-[#10B981] text-white shadow-sm'
+                          : 'bg-white/5 text-slate-400 hover:text-white border border-[#222933]'
+                      }`}
+                    >
+                      DD/MM/YYYY (Day first)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDateOrderChange('MDY')}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer transition-all ${
+                        dateOrder === 'MDY'
+                          ? 'bg-[#10B981] text-white shadow-sm'
+                          : 'bg-white/5 text-slate-400 hover:text-white border border-[#222933]'
+                      }`}
+                    >
+                      MM/DD/YYYY (Month first)
+                    </button>
+                  </div>
+                </div>
+              )}
 
               {/* Deduct Stock Option */}
               {parsedRows.length > 0 && (
-                <div className="p-3 rounded-xl bg-indigo-500/10 border border-indigo-500/20 flex items-start gap-2.5">
+                <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-start gap-2.5">
                   <input
                     type="checkbox"
                     id="csvDeductStockToggle"
                     checked={csvDeductStock}
                     onChange={(e) => setCsvDeductStock(e.target.checked)}
-                    className="mt-0.5 rounded border-indigo-400 text-indigo-600 focus:ring-0 cursor-pointer"
+                    className="mt-0.5 rounded border-emerald-500/40 text-emerald-500 focus:ring-0 cursor-pointer"
                   />
-                  <label htmlFor="csvDeductStockToggle" className="text-[11px] text-indigo-200 cursor-pointer">
+                  <label htmlFor="csvDeductStockToggle" className="text-[11px] text-emerald-200 cursor-pointer">
                     <strong>Deduct imported quantities from current catalog inventory</strong>
                     <br />
                     Check this if the uploaded sales have not yet been subtracted from your on-hand stock.
@@ -1127,20 +1590,79 @@ export default function SalesManagementTab({
                 </div>
               )}
 
-              {/* Parsed Preview Table */}
+              {/* Parsed Preview Table & Diagnostic Breakdown */}
               {parsedRows.length > 0 && (
-                <div className="space-y-2">
+                <div className="space-y-2.5">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-semibold text-white">Parsed File Preview:</span>
-                    <span className="text-slate-400">
-                      <strong className="text-emerald-400">
-                        {parsedRows.filter((r) => r.isValid).length} Valid
-                      </strong>{' '}
-                      /{' '}
-                      <strong className="text-rose-400">
-                        {parsedRows.filter((r) => !r.isValid).length} Errors
-                      </strong>
+                    <div className="flex items-center gap-3">
+                      {parsedRows.some((r) => !r.isValid) && (
+                        <button
+                          type="button"
+                          onClick={handleDownloadErrorReport}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20 text-[11px] font-semibold transition-all cursor-pointer"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                          </svg>
+                          <span>Download Error Report (CSV)</span>
+                        </button>
+                      )}
+                      <span className="text-slate-400">
+                        <strong className="text-emerald-400">
+                          {previewMetrics.validCount} Valid
+                        </strong>{' '}
+                        /{' '}
+                        <strong className="text-rose-400">
+                          {previewMetrics.invalidCount} Errors
+                        </strong>
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Diagnostic Breakdown Chips */}
+                  <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                    <span className="px-2 py-0.5 rounded bg-white/5 text-slate-300 font-medium">
+                      Total: <strong className="text-white">{previewMetrics.total}</strong>
                     </span>
+                    <span className="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-300 font-medium border border-emerald-500/20">
+                      ✓ Valid: <strong>{previewMetrics.validCount}</strong>
+                    </span>
+                    {previewMetrics.invalidCount > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300 font-medium border border-rose-500/20">
+                        ✕ Invalid: <strong>{previewMetrics.invalidCount}</strong>
+                      </span>
+                    )}
+                    {previewMetrics.missingFields > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 font-medium">
+                        Missing Fields: {previewMetrics.missingFields}
+                      </span>
+                    )}
+                    {previewMetrics.notInCatalog > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300 font-medium">
+                        Unregistered SKUs: {previewMetrics.notInCatalog}
+                      </span>
+                    )}
+                    {previewMetrics.invalidDates > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300 font-medium">
+                        Invalid Dates: {previewMetrics.invalidDates}
+                      </span>
+                    )}
+                    {previewMetrics.invalidQtys > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300 font-medium">
+                        Invalid Qty: {previewMetrics.invalidQtys}
+                      </span>
+                    )}
+                    {previewMetrics.invalidPrices > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-rose-500/10 text-rose-300 font-medium">
+                        Invalid Prices: {previewMetrics.invalidPrices}
+                      </span>
+                    )}
+                    {previewMetrics.inFileDataDuplicates > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 font-medium">
+                        ℹ️ Exact Duplicates in File: {previewMetrics.inFileDataDuplicates}
+                      </span>
+                    )}
                   </div>
 
                   <div className="max-h-48 overflow-y-auto border border-white/5 rounded-xl bg-[#101418]">
@@ -1198,16 +1720,44 @@ export default function SalesManagementTab({
               {importSummary && (
                 <div
                   className={`p-4 rounded-xl border ${
-                    importSummary.imported > 0
+                    importSummary.imported > 0 && importSummary.failed === 0
                       ? 'bg-emerald-500/10 border-emerald-500/20 text-emerald-300'
+                      : importSummary.imported > 0
+                      ? 'bg-amber-500/10 border-amber-500/20 text-amber-300'
                       : 'bg-rose-500/10 border-rose-500/20 text-rose-300'
                   }`}
                 >
-                  <div className="font-semibold text-xs mb-1">
-                    Import Result: {importSummary.imported} rows successfully saved, {importSummary.failed} skipped.
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="font-semibold text-xs">
+                      {importSummary.imported > 0 && importSummary.failed === 0 ? (
+                        <span>✓ Full Success: All {importSummary.imported} transactions imported into ledger!</span>
+                      ) : importSummary.imported > 0 ? (
+                        <span>
+                          ⚠ Partial Import: {importSummary.imported} saved, {importSummary.failed} skipped
+                          {importSummary.skippedDuplicates ? ` (${importSummary.skippedDuplicates} duplicates prevented)` : ''}.
+                        </span>
+                      ) : (
+                        <span>
+                          ✕ Import Failed: 0 saved, {importSummary.failed} skipped
+                          {importSummary.skippedDuplicates ? ` (${importSummary.skippedDuplicates} duplicates prevented)` : ''}.
+                        </span>
+                      )}
+                    </div>
+                    {importSummary.failed > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleDownloadErrorReport}
+                        className="px-2.5 py-1 rounded-lg bg-rose-500/20 hover:bg-rose-500/30 text-rose-200 border border-rose-500/30 text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                      >
+                        <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                        </svg>
+                        <span>Download Error Report</span>
+                      </button>
+                    )}
                   </div>
                   {importSummary.errors.length > 0 && (
-                    <ul className="list-disc list-inside text-[11px] text-rose-300/80 mt-1 space-y-0.5">
+                    <ul className="list-disc list-inside text-[11px] mt-2 space-y-0.5 opacity-90">
                       {importSummary.errors.slice(0, 5).map((err, i) => (
                         <li key={i}>{err}</li>
                       ))}

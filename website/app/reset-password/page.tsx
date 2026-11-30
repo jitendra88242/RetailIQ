@@ -34,15 +34,6 @@ function ResetPasswordContent() {
   const isPasswordValid = passwordCriteria.every((rule) => rule.met)
 
   useEffect(() => {
-    // If opened on localhost, immediately replace with canonical 127.0.0.1 origin
-    // to align with cookies and PKCE storage
-    if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-      window.location.replace(
-        `http://127.0.0.1:${window.location.port || '3000'}${window.location.pathname}${window.location.search}${window.location.hash}`
-      )
-      return
-    }
-
     const supabase = createClient()
 
     // Check for errors in searchParams or URL hash

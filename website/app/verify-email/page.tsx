@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, Suspense } from 'react'
+import React, { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 
@@ -14,6 +14,13 @@ function VerifyEmailContent() {
   const [resending, setResending] = useState(false)
   const [statusMsg, setStatusMsg] = useState('')
   const [errorMsg, setErrorMsg] = useState(urlError || '')
+  const [isLocalDev, setIsLocalDev] = useState(false)
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      setIsLocalDev(true)
+    }
+  }, [])
 
   const handleResend = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -117,23 +124,25 @@ function VerifyEmailContent() {
               </div>
             )}
 
-            <div className="p-3.5 rounded-xl bg-[#101418] border border-[#222933] text-xs text-left mb-6 space-y-2">
-              <div className="font-semibold text-white flex items-center gap-1.5">
-                <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
-                Local Development Testing (Mailpit)
+            {isLocalDev && (
+              <div className="p-3.5 rounded-xl bg-[#101418] border border-[#222933] text-xs text-left mb-6 space-y-2">
+                <div className="font-semibold text-white flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-[#10B981] animate-pulse" />
+                  Local Development Testing (Mailpit)
+                </div>
+                <p className="text-[#94A3B8] text-[11px] leading-relaxed">
+                  All verification emails sent by the local Supabase engine are captured locally. Open Mailpit to click the confirmation link:
+                </p>
+                <a
+                  href="http://127.0.0.1:54324"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-block text-[#10B981] hover:text-white font-medium underline text-xs pt-1"
+                >
+                  Open Mailpit (http://127.0.0.1:54324) →
+                </a>
               </div>
-              <p className="text-[#94A3B8] text-[11px] leading-relaxed">
-                All verification emails sent by the local Supabase engine are captured locally. Open Mailpit to click the confirmation link:
-              </p>
-              <a
-                href="http://127.0.0.1:54324"
-                target="_blank"
-                rel="noreferrer"
-                className="inline-block text-[#10B981] hover:text-white font-medium underline text-xs pt-1"
-              >
-                Open Mailpit (http://127.0.0.1:54324) →
-              </a>
-            </div>
+            )}
 
             <form onSubmit={handleResend} className="space-y-3">
               <input

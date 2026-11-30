@@ -13,13 +13,19 @@ const nextConfig: NextConfig = {
   },
   async headers() {
     const isProd = process.env.NODE_ENV === "production";
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const localConnect =
+      !isProd || (supabaseUrl && (supabaseUrl.includes("127.0.0.1") || supabaseUrl.includes("localhost")))
+        ? " http://127.0.0.1:54321 http://localhost:54321 ws://127.0.0.1:54321 ws://localhost:54321 http://127.0.0.1:* http://localhost:* ws://127.0.0.1:* ws://localhost:*"
+        : "";
+
     const cspDirectives = [
       "default-src 'self'",
       "script-src 'self' 'unsafe-eval' 'unsafe-inline'",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.supabase.in",
+      `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://*.supabase.in${localConnect}`,
       "frame-ancestors 'none'",
       "form-action 'self'",
       "base-uri 'self'",

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo, useEffect, useRef } from "react";
+import React, { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import cohortForecastData from "./cohort_forecast_data.json";
@@ -20,6 +20,7 @@ import {
   DbSale,
   DbPurchaseOrder,
   getBusinessSales,
+  getBusinessProducts,
   BusinessKPIs,
   createProductAction,
   updateProductAction,
@@ -38,6 +39,18 @@ import {
 } from "@/lib/product-forecaster";
 import { ANIMATION_TIMINGS } from "@/lib/animation-constants";
 import { sanitizeCSVCell, parseCSVText, parseCSVLine } from "@/lib/security";
+import {
+  parseCSVWithBOM,
+  detectColumnsWithConfidence,
+  PRODUCT_COLUMNS,
+  normalizeSKU,
+  cleanNumber,
+  cleanInteger,
+  normalizeProductCategory,
+  generateCSVErrorReport,
+  downloadCSVErrorReport,
+  RowImportError,
+} from "@/lib/csv-import";
 // -----------------------------------------------------------------------------
 // TYPES & DATA STRUCTURES
 // -----------------------------------------------------------------------------
@@ -305,6 +318,192 @@ function triggerCSVDownload(csvContent: string, fileName: string) {
   URL.revokeObjectURL(url);
 }
 
+// -----------------------------------------------------------------------------
+// PRODUCT CSV EVALUATION & VALIDATION HELPER
+// -----------------------------------------------------------------------------
+
+export interface ParsedProductCSVRow {
+  rowNumber: number;
+  sku: string;
+  name: string;
+  category: string;
+  price: number;
+  cost: number;
+  stock: number;
+  reorder: number;
+  leadTime: number;
+  supplierName?: string;
+  description?: string;
+  isValid: boolean;
+  errorMessage?: string;
+  originalRow: string[];
+}
+
+function evaluateProductCSVRows(
+  lines: string[][],
+  mapping: Record<string, number>,
+  activeCurrency: ActiveCurrency
+): ParsedProductCSVRow[] {
+  if (!lines || lines.length < 2) return [];
+
+  const skuIdx = mapping.sku ?? -1;
+  const nameIdx = mapping.name ?? -1;
+  const catIdx = mapping.category ?? -1;
+  const priceIdx = mapping.price ?? -1;
+  const costIdx = mapping.cost ?? -1;
+  const stockIdx = mapping.stock ?? -1;
+  const reorderIdx = mapping.reorder_level ?? -1;
+  const leadIdx = mapping.lead_time ?? -1;
+  const supplierIdx = mapping.supplier ?? -1;
+  const descIdx = mapping.description ?? -1;
+
+  const rows: ParsedProductCSVRow[] = [];
+  const seenSKUs = new Set<string>();
+
+  for (let i = 1; i < lines.length; i++) {
+    const row = lines[i];
+    if (row.length === 1 && !row[0].trim()) continue;
+    const rowNum = i + 1;
+
+    const rawSKU = skuIdx !== -1 && row[skuIdx] ? row[skuIdx] : "";
+    const sku = normalizeSKU(rawSKU);
+    const name = nameIdx !== -1 && row[nameIdx] ? row[nameIdx].trim() : "";
+
+    const rawPrice = priceIdx !== -1 && row[priceIdx] ? cleanNumber(row[priceIdx], 0) : 0;
+    const rawCost = costIdx !== -1 && row[costIdx] ? cleanNumber(row[costIdx], 0) : 0;
+    const rawStock = stockIdx !== -1 && row[stockIdx] ? cleanInteger(row[stockIdx], 0) : 0;
+    const rawReorder = reorderIdx !== -1 && row[reorderIdx] ? cleanInteger(row[reorderIdx], 0) : 0;
+    const rawLead = leadIdx !== -1 && row[leadIdx] ? Math.max(1, cleanInteger(row[leadIdx], 7)) : 7;
+    const rawCategory = catIdx !== -1 && row[catIdx]?.trim() ? row[catIdx].trim() : "General";
+    const { category } = normalizeProductCategory(rawCategory);
+    const supplierName = supplierIdx !== -1 && row[supplierIdx]?.trim() ? row[supplierIdx].trim() : undefined;
+    const description = descIdx !== -1 && row[descIdx]?.trim() ? row[descIdx].trim() : undefined;
+
+    // Currency conversion to canonical INR if active currency is USD
+    const basePriceINR = activeCurrency === "USD" ? convertToCanonicalINR(rawPrice, "USD") : rawPrice;
+    const costINR = activeCurrency === "USD" ? convertToCanonicalINR(rawCost, "USD") : rawCost;
+
+    if (skuIdx === -1) {
+      rows.push({
+        rowNumber: rowNum,
+        sku: rawSKU,
+        name,
+        category,
+        price: basePriceINR,
+        cost: costINR,
+        stock: rawStock,
+        reorder: rawReorder,
+        leadTime: rawLead,
+        supplierName,
+        description,
+        isValid: false,
+        errorMessage: "SKU column is not mapped",
+        originalRow: row,
+      });
+      continue;
+    }
+
+    if (!sku) {
+      rows.push({
+        rowNumber: rowNum,
+        sku: "",
+        name,
+        category,
+        price: basePriceINR,
+        cost: costINR,
+        stock: rawStock,
+        reorder: rawReorder,
+        leadTime: rawLead,
+        supplierName,
+        description,
+        isValid: false,
+        errorMessage: "Missing SKU / Product Code",
+        originalRow: row,
+      });
+      continue;
+    }
+
+    if (nameIdx === -1) {
+      rows.push({
+        rowNumber: rowNum,
+        sku,
+        name: "",
+        category,
+        price: basePriceINR,
+        cost: costINR,
+        stock: rawStock,
+        reorder: rawReorder,
+        leadTime: rawLead,
+        supplierName,
+        description,
+        isValid: false,
+        errorMessage: "Product Name column is not mapped",
+        originalRow: row,
+      });
+      continue;
+    }
+
+    if (!name) {
+      rows.push({
+        rowNumber: rowNum,
+        sku,
+        name: "",
+        category,
+        price: basePriceINR,
+        cost: costINR,
+        stock: rawStock,
+        reorder: rawReorder,
+        leadTime: rawLead,
+        supplierName,
+        description,
+        isValid: false,
+        errorMessage: "Missing Product Name",
+        originalRow: row,
+      });
+      continue;
+    }
+
+    if (seenSKUs.has(sku)) {
+      rows.push({
+        rowNumber: rowNum,
+        sku,
+        name,
+        category,
+        price: basePriceINR,
+        cost: costINR,
+        stock: rawStock,
+        reorder: rawReorder,
+        leadTime: rawLead,
+        supplierName,
+        description,
+        isValid: false,
+        errorMessage: `Duplicate SKU '${sku}' in CSV file`,
+        originalRow: row,
+      });
+      continue;
+    }
+    seenSKUs.add(sku);
+
+    rows.push({
+      rowNumber: rowNum,
+      sku,
+      name,
+      category,
+      price: basePriceINR,
+      cost: costINR,
+      stock: rawStock,
+      reorder: rawReorder,
+      leadTime: rawLead,
+      supplierName,
+      description,
+      isValid: true,
+      originalRow: row,
+    });
+  }
+
+  return rows;
+}
+
 
 // -----------------------------------------------------------------------------
 // DASHBOARD CLIENT PROPS
@@ -389,6 +588,59 @@ export default function DashboardClient({
       createdAt: p.created_at,
     }));
   });
+  // Synchronize dbProducts whenever initialProducts changes
+  useEffect(() => {
+    setDbProducts(
+      initialProducts.map((p) => ({
+        id: p.id,
+        sku: p.sku,
+        name: p.name,
+        category: (p.category as any) || "Other",
+        basePriceINR: Number(p.base_price_inr),
+        costINR: p.cost_inr !== null && p.cost_inr !== undefined ? Number(p.cost_inr) : 0,
+        currentStock: Number(p.current_stock) || 0,
+        velocity14d: Number(p.velocity_14d) || 0,
+        leadTimeDays: Number(p.lead_time_days) || 7,
+        safetyStock: Number(p.safety_stock) || 0,
+        reorderLevel: Number(p.reorder_level) || 0,
+        description: p.description || "",
+        supplierName: p.supplier_name || "",
+        isUserAdded: true,
+        createdAt: p.created_at,
+      }))
+    );
+  }, [initialProducts]);
+
+  // Re-fetch products from database and immediately update client-side catalog
+  const fetchFreshProducts = useCallback(async () => {
+    try {
+      const res = await getBusinessProducts(business.id);
+      if (res.success && res.products) {
+        setDbProducts(
+          res.products.map((p) => ({
+            id: p.id,
+            sku: p.sku,
+            name: p.name,
+            category: (p.category as any) || "Other",
+            basePriceINR: Number(p.base_price_inr),
+            costINR: p.cost_inr !== null && p.cost_inr !== undefined ? Number(p.cost_inr) : 0,
+            currentStock: Number(p.current_stock) || 0,
+            velocity14d: Number(p.velocity_14d) || 0,
+            leadTimeDays: Number(p.lead_time_days) || 7,
+            safetyStock: Number(p.safety_stock) || 0,
+            reorderLevel: Number(p.reorder_level) || 0,
+            description: p.description || "",
+            supplierName: p.supplier_name || "",
+            isUserAdded: true,
+            createdAt: p.created_at,
+          }))
+        );
+      }
+    } catch (err) {
+      console.error("Failed to fetch fresh products:", err);
+    }
+  }, [business.id]);
+
   const [isLoadedStorage, setIsLoadedStorage] = useState(true);
   const [isSeeding, setIsSeeding] = useState(false);
   const [isSavingProduct, setIsSavingProduct] = useState(false);
@@ -405,6 +657,23 @@ export default function DashboardClient({
   const [productCSVError, setProductCSVError] = useState<string | null>(null);
   const [productCSVSuccess, setProductCSVSuccess] = useState<string | null>(null);
   const [productCSVFile, setProductCSVFile] = useState<File | null>(null);
+  const [productCSVHeaders, setProductCSVHeaders] = useState<string[]>([]);
+  const [productCSVRawLines, setProductCSVRawLines] = useState<string[][]>([]);
+  const [productColumnMapping, setProductColumnMapping] = useState<Record<string, number>>({});
+  const [productParsedRows, setProductParsedRows] = useState<ParsedProductCSVRow[]>([]);
+  const [showProductColumnMapping, setShowProductColumnMapping] = useState<boolean>(false);
+
+  const handleOpenProductCSVModal = () => {
+    setProductCSVFile(null);
+    setProductCSVHeaders([]);
+    setProductCSVRawLines([]);
+    setProductColumnMapping({});
+    setProductParsedRows([]);
+    setProductCSVError(null);
+    setProductCSVSuccess(null);
+    setShowProductColumnMapping(false);
+    setIsProductCSVModalOpen(true);
+  };
 
   const handleDownloadSampleProductCSV = () => {
     const csvContent =
@@ -415,82 +684,128 @@ export default function DashboardClient({
     triggerCSVDownload(csvContent, "retailiq_products_template.csv");
   };
 
-  const handleImportProductCSV = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!productCSVFile) {
-      setProductCSVError("Please select a valid CSV file.");
+  const handleProductFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0] || null;
+    if (!file) return;
+
+    const MAX_CSV_SIZE = 5 * 1024 * 1024; // 5MB limit
+    const MAX_CSV_ROWS = 5000;
+
+    if (file.size > MAX_CSV_SIZE) {
+      setProductCSVError("CSV file size exceeds the 5MB limit. Please upload a smaller file.");
       return;
     }
-    try {
-      setIsImportingProducts(true);
-      setProductCSVError(null);
-      setProductCSVSuccess(null);
-      const text = await productCSVFile.text();
-      const lines = parseCSVText(text);
+
+    setProductCSVFile(file);
+    setProductCSVError(null);
+    setProductCSVSuccess(null);
+
+    const reader = new FileReader();
+    reader.onload = (event) => {
+      const text = event.target?.result as string;
+      if (!text) return;
+
+      const lines = parseCSVWithBOM(text);
       if (lines.length < 2) {
         setProductCSVError("CSV file must contain a header row and at least one data row.");
         return;
       }
-      const header = lines[0].map((h) => h.trim().toLowerCase());
-      const skuIdx = header.findIndex((h) => h.includes("sku"));
-      const nameIdx = header.findIndex((h) => h.includes("name") || h.includes("title"));
-      const catIdx = header.findIndex((h) => h.includes("cat"));
-      const priceIdx = header.findIndex((h) => h.includes("price") || h.includes("selling"));
-      const costIdx = header.findIndex((h) => h.includes("cost"));
-      const stockIdx = header.findIndex((h) => h.includes("stock") || h.includes("qty"));
-      const reorderIdx = header.findIndex((h) => h.includes("reorder"));
-      const leadIdx = header.findIndex((h) => h.includes("lead"));
-      const supplierIdx = header.findIndex((h) => h.includes("supplier"));
 
-      if (skuIdx === -1 || nameIdx === -1) {
-        setProductCSVError("CSV must include 'sku' and 'name' columns in the header.");
+      if (lines.length - 1 > MAX_CSV_ROWS) {
+        setProductCSVError(`CSV contains ${lines.length - 1} data rows, exceeding the limit of ${MAX_CSV_ROWS} rows.`);
         return;
       }
 
-      const rowsToImport = [];
-      for (let i = 1; i < lines.length; i++) {
-        const row = lines[i];
-        if (row.length === 1 && !row[0].trim()) continue;
-        const sku = row[skuIdx]?.trim();
-        const name = row[nameIdx]?.trim();
-        if (!sku || !name) continue;
+      const headers = lines[0];
+      setProductCSVHeaders(headers);
+      setProductCSVRawLines(lines);
 
-        const rawPrice = priceIdx !== -1 ? parseFloat(row[priceIdx]) || 0 : 0;
-        const rawCost = costIdx !== -1 ? parseFloat(row[costIdx]) || 0 : 0;
-        const rawStock = stockIdx !== -1 ? parseInt(row[stockIdx], 10) || 0 : 0;
-        const rawReorder = reorderIdx !== -1 ? parseInt(row[reorderIdx], 10) || 0 : 0;
-        const rawLead = leadIdx !== -1 ? parseInt(row[leadIdx], 10) || 7 : 7;
-        const category = catIdx !== -1 ? row[catIdx]?.trim() || "General" : "General";
-        const supplierName = supplierIdx !== -1 ? row[supplierIdx]?.trim() || undefined : undefined;
+      const { mapping: colMap, uncertain } = detectColumnsWithConfidence(headers, PRODUCT_COLUMNS);
+      setProductColumnMapping(colMap);
 
-        const basePriceINR = currency === "USD" ? convertToCanonicalINR(rawPrice, "USD") : rawPrice;
-        const costINR = currency === "USD" ? convertToCanonicalINR(rawCost, "USD") : rawCost;
-
-        rowsToImport.push({
-          sku,
-          name,
-          category,
-          base_price_inr: basePriceINR,
-          cost_inr: costINR,
-          current_stock: rawStock,
-          reorder_level: rawReorder,
-          lead_time_days: rawLead,
-          supplier_name: supplierName,
-        });
+      // Open the mapping panel when required columns are missing or any match was a loose guess
+      if (colMap.sku === -1 || colMap.name === -1 || uncertain.length > 0) {
+        setShowProductColumnMapping(true);
+      } else {
+        setShowProductColumnMapping(false);
       }
 
-      if (rowsToImport.length === 0) {
-        setProductCSVError("No valid product rows parsed from CSV.");
-        return;
-      }
+      const rows = evaluateProductCSVRows(lines, colMap, currency);
+      setProductParsedRows(rows);
+    };
+    reader.readAsText(file);
+  };
 
-      const result = await importProductsCSVAction(business.id, rowsToImport);
+  const handleProductMappingChange = (key: string, colIdx: number) => {
+    const nextMapping = { ...productColumnMapping, [key]: colIdx };
+    setProductColumnMapping(nextMapping);
+    if (productCSVRawLines.length > 0) {
+      const updatedRows = evaluateProductCSVRows(productCSVRawLines, nextMapping, currency);
+      setProductParsedRows(updatedRows);
+    }
+  };
+
+  const handleDownloadProductErrorReport = () => {
+    const errorRows = productParsedRows.filter((r) => !r.isValid);
+    if (errorRows.length === 0) return;
+
+    const errorsData: RowImportError[] = errorRows.map((r) => ({
+      rowNumber: r.rowNumber,
+      identifier: r.sku || r.name || "Unmapped",
+      errorMessage: r.errorMessage || "Invalid product row",
+      originalValues: r.originalRow,
+    }));
+
+    const csvContent = generateCSVErrorReport(errorsData, productCSVHeaders);
+    downloadCSVErrorReport(csvContent, `product-import-errors-${Date.now()}.csv`);
+  };
+
+  const handleImportProductCSV = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const validRows = productParsedRows.filter((r) => r.isValid);
+    if (validRows.length === 0) {
+      setProductCSVError("No valid product rows to import. Please check column mappings and resolve errors.");
+      return;
+    }
+
+    try {
+      setIsImportingProducts(true);
+      setProductCSVError(null);
+      setProductCSVSuccess(null);
+
+      const payload = validRows.map((r) => ({
+        sku: r.sku,
+        name: r.name,
+        category: r.category,
+        base_price_inr: r.price,
+        cost_inr: r.cost,
+        current_stock: r.stock,
+        reorder_level: r.reorder,
+        lead_time_days: r.leadTime,
+        supplier_name: r.supplierName,
+        description: r.description,
+      }));
+
+      const result = await importProductsCSVAction(business.id, payload);
       if (result.success) {
-        setProductCSVSuccess(`Successfully imported ${result.importedCount} products.`);
-        setProductCSVFile(null);
+        // Immediately fetch fresh products from database and update dbProducts in state
+        await fetchFreshProducts();
+        if (result.failedCount > 0) {
+          // Partial failure: keep the modal open so the user sees exactly which rows were rejected.
+          setProductCSVError(
+            `Imported ${result.importedCount} products, but ${result.failedCount} row(s) failed and were NOT saved: ${result.errors.join("; ")}`
+          );
+          router.refresh();
+          return;
+        }
+        setProductCSVSuccess(`Successfully imported ${result.importedCount} products into your catalog.`);
         setTimeout(() => {
           setIsProductCSVModalOpen(false);
           setProductCSVSuccess(null);
+          setProductCSVFile(null);
+          setProductParsedRows([]);
+          setProductCSVHeaders([]);
+          setProductCSVRawLines([]);
           router.refresh();
         }, 1500);
       } else {
@@ -552,6 +867,7 @@ export default function DashboardClient({
       if (res.success && res.sales) {
         setSales(res.sales);
       }
+      await fetchFreshProducts();
     } catch (e) {
       console.error("Failed to re-fetch sales:", e);
     }
@@ -1209,7 +1525,7 @@ export default function DashboardClient({
               <div className="flex items-center justify-between mb-1">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#64748B]">Organization</span>
                 <span className={`px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-wider border ${
-                  role === 'owner' ? 'bg-purple-500/20 text-purple-300 border-purple-500/40' :
+                  role === 'owner' ? 'bg-emerald-500/20 text-[#34D399] border-emerald-500/40' :
                   role === 'admin' ? 'bg-blue-500/20 text-blue-300 border-blue-500/40' :
                   role === 'staff' ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' :
                   'bg-amber-500/20 text-amber-300 border-amber-500/40'
@@ -1290,7 +1606,7 @@ export default function DashboardClient({
                   Store Cohort {selectedForecastStore}
                 </span>
                 <span className="text-xs text-[#64748B]">•</span>
-                <span className="text-xs font-semibold text-purple-300 bg-purple-500/10 px-2 py-0.5 rounded-full border border-purple-500/20">
+                <span className="text-xs font-semibold text-emerald-300 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                   Welcome, {displayName}!
                 </span>
               </div>
@@ -1386,6 +1702,7 @@ export default function DashboardClient({
             onSaleDeleted={handleSaleDeleted}
             onRefreshSales={handleRefreshSales}
             isReadOnlyViewer={role === "viewer"}
+            onRefreshProducts={fetchFreshProducts}
           />
         )}
 
@@ -1433,7 +1750,7 @@ export default function DashboardClient({
                     </button>
 
                     <button
-                      onClick={() => setIsProductCSVModalOpen(true)}
+                      onClick={handleOpenProductCSVModal}
                       className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#34D399] hover:text-white border border-[#222933] hover:border-[#34D399]/60 transition-all cursor-pointer"
                     >
                       <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
@@ -1532,7 +1849,7 @@ export default function DashboardClient({
                 </div>
                 <div className="flex items-center gap-2">
                   {dbProducts.length > 0 && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#10B981]/15 text-[#A5B4FC] border border-[#10B981]/30">
+                    <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/30">
                       {dbProducts.length} Database SKUs
                     </span>
                   )}
@@ -1570,7 +1887,7 @@ export default function DashboardClient({
                         </button>
 
                         <button
-                          onClick={() => setIsProductCSVModalOpen(true)}
+                          onClick={handleOpenProductCSVModal}
                           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold text-white bg-[#14181D] hover:bg-[#222933] border border-[#222933] hover:border-[#10B981]/60 shadow-sm transition-all cursor-pointer"
                         >
                           <svg className="w-4 h-4 fill-none stroke-current stroke-2 text-[#34D399]" viewBox="0 0 24 24">
@@ -1598,7 +1915,7 @@ export default function DashboardClient({
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs text-[#94A3B8]">
-                    <thead className="bg-[#14181D]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#222933]">
+                    <thead className="bg-[#14181D]/80 uppercase text-[10px] text-slate-400 font-bold border-b border-[#222933]">
                       <tr>
                         <th className="px-4 py-3">SKU</th>
                         <th className="px-4 py-3">Product Name</th>
@@ -1626,7 +1943,7 @@ export default function DashboardClient({
 
                         return (
                           <tr key={p.id} className="hover:bg-[#14181D]/40 transition-colors">
-                            <td className="px-4 py-3 font-mono font-bold text-[#A5B4FC]">{p.sku}</td>
+                            <td className="px-4 py-3 font-mono font-bold text-[#34D399]">{p.sku}</td>
                             <td className="px-4 py-3 font-semibold text-white">
                               <div>{p.name}</div>
                               {p.supplierName && (
@@ -1664,10 +1981,10 @@ export default function DashboardClient({
                                 {p.currentStock.toLocaleString()} units
                               </span>
                             </td>
-                            <td className="px-4 py-3 text-[#A5B4FC] font-medium">{p.reorderLevel} units</td>
+                            <td className="px-4 py-3 text-slate-300 font-medium">{p.reorderLevel} units</td>
                             <td className="px-4 py-3">
                               {p.isUserAdded ? (
-                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#059669]/20 text-[#A5B4FC] border border-[#059669]/40">
+                                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#059669]/20 text-[#34D399] border border-[#059669]/40">
                                   User Added
                                 </span>
                               ) : (
@@ -1684,7 +2001,7 @@ export default function DashboardClient({
                                   <>
                                     <button
                                       onClick={() => handleOpenEditProduct(p)}
-                                      className="px-2.5 py-1 rounded bg-[#14181D] border border-[#222933] text-[#A5B4FC] hover:text-white hover:border-[#10B981] text-[11px] font-medium transition-colors"
+                                      className="px-2.5 py-1 rounded bg-[#14181D] border border-[#222933] text-slate-300 hover:text-white hover:border-[#10B981] text-[11px] font-medium transition-colors"
                                     >
                                       Edit
                                     </button>
@@ -1941,12 +2258,13 @@ export default function DashboardClient({
             {/* PRODUCT CSV BATCH IMPORT MODAL */}
             {isProductCSVModalOpen && (
               <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm animate-fadeIn">
-                <div className="bg-[#101418] border border-[#222933] rounded-2xl p-6 max-w-lg w-full shadow-2xl">
-                  <div className="flex items-center justify-between pb-3 mb-4 border-b border-[#222933]">
+                <div className="bg-[#0B1120] border border-[#222933] rounded-2xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+                  {/* Modal Header */}
+                  <div className="p-5 border-b border-white/5 flex items-center justify-between">
                     <div>
                       <h3 className="text-base font-bold text-white">Import Product Catalog CSV</h3>
-                      <p className="text-xs text-[#94A3B8] mt-0.5">
-                        Bulk import retail products with SKU, names, prices, stock, and reorder levels.
+                      <p className="text-xs text-slate-400 mt-0.5">
+                        Bulk import retail products with SKU, title, category, pricing, stock, and reorder levels.
                       </p>
                     </div>
                     <button
@@ -1955,59 +2273,201 @@ export default function DashboardClient({
                         setProductCSVError(null);
                         setProductCSVSuccess(null);
                       }}
-                      className="text-[#94A3B8] hover:text-white text-xl font-bold p-1 cursor-pointer"
+                      className="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-white/5 cursor-pointer text-base"
                     >
-                      ×
+                      ✕
                     </button>
                   </div>
 
-                  <form onSubmit={handleImportProductCSV} className="space-y-4">
-                    {/* Template download callout */}
-                    <div className="p-3.5 rounded-xl bg-[#14181D]/60 border border-[#222933] flex items-center justify-between gap-3">
-                      <div className="text-xs text-[#94A3B8]">
-                        <span className="font-semibold text-white">Need a CSV template?</span>
-                        <p className="text-[11px] text-[#64748B]">Download our formatted CSV template with required column headers.</p>
+                  {/* Modal Content Scrollable */}
+                  <form onSubmit={handleImportProductCSV} className="flex-1 flex flex-col overflow-hidden">
+                    <div className="p-5 overflow-y-auto space-y-4 text-xs flex-1">
+                      {/* Template Download Card */}
+                      <div className="p-3.5 rounded-xl bg-[#101418] border border-white/5 flex items-center justify-between gap-3">
+                        <div>
+                          <span className="text-slate-300 font-semibold block">Need a formatted CSV template?</span>
+                          <span className="text-[11px] text-slate-500 block mt-0.5">
+                            Download sample with required headers (SKU, Name) and optional fields.
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={handleDownloadSampleProductCSV}
+                          className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#34D399] bg-[#34D399]/10 border border-[#34D399]/30 hover:bg-[#34D399]/20 transition-all cursor-pointer shrink-0"
+                        >
+                          Download Template
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={handleDownloadSampleProductCSV}
-                        className="px-3 py-1.5 rounded-lg text-xs font-semibold text-[#34D399] bg-[#34D399]/10 border border-[#34D399]/30 hover:bg-[#34D399]/20 transition-all cursor-pointer shrink-0"
-                      >
-                        Download Template
-                      </button>
+
+                      {/* File Selection Zone */}
+                      <div>
+                        <label className="block text-xs font-semibold text-slate-300 mb-1.5">
+                          Select CSV File (Max 5,000 rows)
+                        </label>
+                        <input
+                          type="file"
+                          accept=".csv,text/csv"
+                          onChange={handleProductFileChange}
+                          className="w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#10B981] file:text-white hover:file:brightness-110 cursor-pointer border border-[#222933] rounded-xl p-2 bg-[#101418]"
+                        />
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          Auto-detects comma, semicolon, tab, and pipe delimiters. Supports BOM and currency symbols.
+                        </p>
+                      </div>
+
+                      {/* Error & Success Feedback */}
+                      {productCSVError && (
+                        <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs">
+                          {productCSVError}
+                        </div>
+                      )}
+                      {productCSVSuccess && (
+                        <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-xs">
+                          {productCSVSuccess}
+                        </div>
+                      )}
+
+                      {/* Column Mapping Section */}
+                      {productCSVHeaders.length > 0 && (
+                        <div className="p-3.5 rounded-xl bg-[#101418] border border-[#222933] space-y-3">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <span className="text-xs font-semibold text-white">Column Mapping</span>
+                              {(productColumnMapping.sku === -1 || productColumnMapping.name === -1) ? (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-300 border border-rose-500/20">
+                                  Action Required: Map required columns
+                                </span>
+                              ) : (
+                                <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-300 border border-emerald-500/20">
+                                  Auto-detected ({Object.values(productColumnMapping).filter((v) => v !== -1).length} mapped)
+                                </span>
+                              )}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setShowProductColumnMapping((prev) => !prev)}
+                              className="text-[11px] font-medium text-[#34D399] hover:underline cursor-pointer"
+                            >
+                              {showProductColumnMapping ? "Hide Column Mapping" : "Customize Mapping ⚙"}
+                            </button>
+                          </div>
+
+                          {showProductColumnMapping && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 pt-2.5 border-t border-[#222933]">
+                              {PRODUCT_COLUMNS.map((col) => {
+                                const currentIdx = productColumnMapping[col.key] ?? -1;
+                                return (
+                                  <div key={col.key} className="space-y-1">
+                                    <label className="block text-[11px] font-semibold text-slate-300">
+                                      {col.label} {col.required && <span className="text-rose-400">*</span>}
+                                    </label>
+                                    <select
+                                      value={currentIdx}
+                                      onChange={(e) => handleProductMappingChange(col.key, parseInt(e.target.value, 10))}
+                                      className="w-full bg-[#0B1120] border border-[#222933] rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-[#34D399]/50 cursor-pointer"
+                                    >
+                                      <option value={-1}>
+                                        -- {col.required ? "Select Column (Required)" : "Ignore / Unmapped"} --
+                                      </option>
+                                      {productCSVHeaders.map((headerName, idx) => (
+                                        <option key={idx} value={idx}>
+                                          Column {idx + 1}: {headerName}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Data Preview Table */}
+                      {productParsedRows.length > 0 && (
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-semibold text-white">Parsed File Preview:</span>
+                            <div className="flex items-center gap-3">
+                              {productParsedRows.some((r) => !r.isValid) && (
+                                <button
+                                  type="button"
+                                  onClick={handleDownloadProductErrorReport}
+                                  className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 border border-rose-500/20 text-[11px] font-semibold transition-all cursor-pointer"
+                                >
+                                  <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+                                  </svg>
+                                  <span>Download Error Report (CSV)</span>
+                                </button>
+                              )}
+                              <span className="text-slate-400">
+                                <strong className="text-emerald-400">
+                                  {productParsedRows.filter((r) => r.isValid).length} Valid
+                                </strong>{" "}
+                                /{" "}
+                                <strong className="text-rose-400">
+                                  {productParsedRows.filter((r) => !r.isValid).length} Errors
+                                </strong>
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="max-h-48 overflow-y-auto border border-white/5 rounded-xl bg-[#101418]">
+                            <table className="w-full text-left text-[11px]">
+                              <thead className="bg-[#1E293B] text-slate-400 sticky top-0 uppercase text-[9px] font-semibold">
+                                <tr>
+                                  <th className="py-2 px-3">Status</th>
+                                  <th className="py-2 px-3">SKU</th>
+                                  <th className="py-2 px-3">Product Name</th>
+                                  <th className="py-2 px-3">Category</th>
+                                  <th className="py-2 px-3 text-right">Price</th>
+                                  <th className="py-2 px-3 text-right">Cost</th>
+                                  <th className="py-2 px-3 text-right">Stock</th>
+                                  <th className="py-2 px-3 text-right">Reorder</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-white/5 text-slate-300">
+                                {productParsedRows.slice(0, 50).map((row, idx) => (
+                                  <tr key={idx} className={row.isValid ? "" : "bg-rose-500/5"}>
+                                    <td className="py-1.5 px-3 whitespace-nowrap">
+                                      {row.isValid ? (
+                                        <span className="text-emerald-400 flex items-center gap-1 font-medium">
+                                          ✓ Valid
+                                        </span>
+                                      ) : (
+                                        <span className="text-rose-400 font-medium" title={row.errorMessage}>
+                                          ⚠ {row.errorMessage}
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-1.5 px-3 font-mono font-medium text-white">{row.sku || "—"}</td>
+                                    <td className="py-1.5 px-3 max-w-[150px] truncate">{row.name || "—"}</td>
+                                    <td className="py-1.5 px-3">{row.category}</td>
+                                    <td className="py-1.5 px-3 text-right">
+                                      {formatMoneyFromINR(row.price, currency)}
+                                    </td>
+                                    <td className="py-1.5 px-3 text-right">
+                                      {formatMoneyFromINR(row.cost, currency)}
+                                    </td>
+                                    <td className="py-1.5 px-3 text-right font-semibold">{row.stock}</td>
+                                    <td className="py-1.5 px-3 text-right">{row.reorder}</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                          {productParsedRows.length > 50 && (
+                            <div className="text-[10px] text-slate-500 text-center">
+                              Showing first 50 of {productParsedRows.length} rows...
+                            </div>
+                          )}
+                        </div>
+                      )}
                     </div>
 
-                    {/* File Drop / Select */}
-                    <div>
-                      <label className="block text-xs font-semibold text-[#94A3B8] mb-1.5">
-                        Select CSV File (Max 5,000 rows)
-                      </label>
-                      <input
-                        type="file"
-                        accept=".csv"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0] || null;
-                          setProductCSVFile(file);
-                          setProductCSVError(null);
-                        }}
-                        className="w-full text-xs text-[#94A3B8] file:mr-3 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-[#10B981] file:text-white hover:file:brightness-110 cursor-pointer border border-[#222933] rounded-xl p-2 bg-[#14181D]"
-                      />
-                    </div>
-
-                    {/* Error / Success Alerts */}
-                    {productCSVError && (
-                      <div className="p-3 rounded-xl bg-red-950/40 border border-red-800/60 text-xs text-red-300">
-                        {productCSVError}
-                      </div>
-                    )}
-                    {productCSVSuccess && (
-                      <div className="p-3 rounded-xl bg-teal-950/40 border border-teal-800/60 text-xs text-teal-300">
-                        {productCSVSuccess}
-                      </div>
-                    )}
-
-                    {/* Modal Buttons */}
-                    <div className="flex items-center justify-end gap-3 pt-3 border-t border-[#222933]">
+                    {/* Modal Footer */}
+                    <div className="p-4 border-t border-white/5 flex items-center justify-between bg-[#101418]/50">
                       <button
                         type="button"
                         onClick={() => {
@@ -2015,13 +2475,13 @@ export default function DashboardClient({
                           setProductCSVError(null);
                           setProductCSVSuccess(null);
                         }}
-                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#14181D] text-[#94A3B8] hover:text-white transition-colors cursor-pointer"
+                        className="px-4 py-2 rounded-xl text-xs font-semibold bg-[#101418] hover:bg-[#1E293B] text-slate-300 border border-[#222933] transition-colors cursor-pointer"
                       >
                         Cancel
                       </button>
                       <button
                         type="submit"
-                        disabled={isImportingProducts || !productCSVFile}
+                        disabled={isImportingProducts || productParsedRows.filter((r) => r.isValid).length === 0}
                         className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-md shadow-[#10B981]/20 transition-all cursor-pointer disabled:opacity-50"
                       >
                         {isImportingProducts ? (
@@ -2030,7 +2490,11 @@ export default function DashboardClient({
                             <span>Importing Products...</span>
                           </>
                         ) : (
-                          <span>Upload & Import</span>
+                          <span>
+                            {productParsedRows.length > 0
+                              ? `Confirm & Import ${productParsedRows.filter((r) => r.isValid).length} Products`
+                              : "Upload & Import"}
+                          </span>
                         )}
                       </button>
                     </div>
@@ -2252,7 +2716,7 @@ export default function DashboardClient({
 
                 <div>
                   <div className="text-[11px] text-[#94A3B8] font-medium">Reorder Point (ROP)</div>
-                  <div className="text-xl font-bold text-[#A5B4FC] mt-1">{reorderPoint.toLocaleString()} units</div>
+                  <div className="text-xl font-bold text-[#34D399] mt-1">{reorderPoint.toLocaleString()} units</div>
                   <div className="text-[10px] text-[#64748B]">Trigger PO when stock hits ROP</div>
                 </div>
 
@@ -2328,7 +2792,7 @@ export default function DashboardClient({
                 style={{ animationDelay: `${3 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">TURNOVER VELOCITY</div>
-                <div className="text-2xl font-extrabold text-[#A5B4FC]">
+                <div className="text-2xl font-extrabold text-white">
                   {allProducts.length > 0 ? "8.4x / yr" : "0.0x / yr"}
                 </div>
                 <div className="text-xs text-[#34D399] mt-2">Top decile retail benchmark</div>
@@ -2417,7 +2881,7 @@ export default function DashboardClient({
                     <div key={d.day} className="space-y-1">
                       <div className="flex justify-between text-xs">
                         <span className="font-semibold text-white">{d.day}</span>
-                        <span className="text-[#A5B4FC] font-bold">{formatMoney(d.valINR)}</span>
+                        <span className="text-[#34D399] font-bold">{formatMoney(d.valINR)}</span>
                       </div>
                       <div className="w-full h-2 rounded-full bg-[#14181D] overflow-hidden">
                         <div
@@ -2457,7 +2921,7 @@ export default function DashboardClient({
                       <strong className="text-[#34D399]">{formatMoney(653951.5)} / day</strong>
                     </div>
                     <div className="flex justify-between text-xs pt-2 border-t border-[#222933]">
-                      <span className="text-[#A5B4FC] font-semibold">Net Verified Lift:</span>
+                      <span className="text-slate-300 font-semibold">Net Verified Lift:</span>
                       <strong className="text-emerald-400 font-bold">+18.4% Revenue Uplift</strong>
                     </div>
                   </div>
@@ -2521,7 +2985,7 @@ export default function DashboardClient({
                 style={{ animationDelay: `${3 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
               >
                 <div className="text-xs text-[#94A3B8] font-semibold mb-1">VALIDATION HORIZON</div>
-                <div className="text-3xl font-extrabold text-[#A5B4FC]">42 Days</div>
+                <div className="text-3xl font-extrabold text-[#34D399]">42 Days</div>
                 <div className="text-xs text-[#64748B] mt-1.5">Fixed-Origin Holdout</div>
               </div>
             </div>
@@ -2544,7 +3008,7 @@ export default function DashboardClient({
 
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs text-[#94A3B8]">
-                  <thead className="bg-[#14181D]/80 uppercase text-[10px] text-[#A5B4FC] font-bold border-b border-[#222933]">
+                  <thead className="bg-[#14181D]/80 uppercase text-[10px] text-slate-400 font-bold border-b border-[#222933]">
                     <tr>
                       <th className="px-4 py-3">Model Architecture</th>
                       <th className="px-4 py-3">WAPE</th>

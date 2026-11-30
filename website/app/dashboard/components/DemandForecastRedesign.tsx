@@ -510,8 +510,39 @@ export default function DemandForecastRedesign({
                     })
                     .join(" ");
 
+                  // Closed days sit on the baseline; area follows the same bar-top geometry
+                  const areaPath = (pts: any[], offset: number, key: "actualSalesINR" | "predictedSalesINR") => {
+                    if (pts.length === 0) return "";
+                    const coords = pts.map((p: any, idx: number) => {
+                      const x = 65 + (offset + idx) * slotWidth + slotWidth / 2;
+                      const closed = p.open === 0 || p.isSunday;
+                      const v = Number(p[key]) || 0;
+                      const y = closed || !(maxY > 0) ? 225 : 225 - Math.max((v / maxY) * 200, 3);
+                      return { x, y };
+                    });
+                    const line = coords.map((c) => `${c.x},${c.y}`).join(" L");
+                    return `M${coords[0].x},225 L${line} L${coords[coords.length - 1].x},225 Z`;
+                  };
+                  const histAreaD = areaPath(histPoints, 0, "actualSalesINR");
+                  const fcAreaD = areaPath(forecastPoints, histPoints.length, "predictedSalesINR");
+
                   return (
                     <>
+                      <defs>
+                        <linearGradient id="demandHistArea" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#10B981" stopOpacity="0.6" />
+                          <stop offset="100%" stopColor="#10B981" stopOpacity="0.06" />
+                        </linearGradient>
+                        <linearGradient id="demandFcArea" x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="0%" stopColor="#A78BFA" stopOpacity="0.55" />
+                          <stop offset="100%" stopColor="#A78BFA" stopOpacity="0.06" />
+                        </linearGradient>
+                      </defs>
+
+                      {/* Gradient area fills (behind bars) */}
+                      {histAreaD && <path d={histAreaD} fill="url(#demandHistArea)" pointerEvents="none" />}
+                      {fcAreaD && <path d={fcAreaD} fill="url(#demandFcArea)" pointerEvents="none" />}
+
                       {/* Forecast Zone Subtle Tint */}
                       <rect
                         x={originX}

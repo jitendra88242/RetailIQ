@@ -1,0 +1,1 @@
+globalThis.__RSC_MANIFEST=(globalThis.__RSC_MANIFEST||{});globalThis.__RSC_MANIFEST["/auth/callback/route"]={"moduleLoading":{"prefix":"/_next/"},"ssrModuleMapping":{},"edgeSSRModuleMapping":{},"clientModules":{},"entryCSSFiles":{"C:\\Users\\jbc87\\OneDrive\\Desktop\\RetailIQ\\website\\app\\auth\\callback\\route":[]},"rscModuleMapping":{},"edgeRscModuleMapping":{}};

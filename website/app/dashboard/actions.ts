@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { requireBusinessRole, MemberRole } from '../../lib/auth'
 import { generateProductForecastPlans } from '../../lib/product-forecaster'
 import { validateCSVRowInput } from '../../lib/security'
+import { normalizeSKU, cleanNumber, cleanInteger, cleanDate, normalizeProductCategory, normalizeSalesChannel } from '../../lib/csv-import'
 
 export interface DbProduct {
   id: string
@@ -133,18 +134,27 @@ export async function createProductAction(
     await requireBusinessRole(businessId, ['owner', 'admin', 'staff'])
     const supabase = await createClient()
 
+    // Normalize category and preserve original category in description if mapped to Other
+    const { category: cleanCategory, exact: categoryExact } = normalizeProductCategory(payload.category)
+    const originalCategory = typeof payload.category === 'string' ? payload.category.trim() : ''
+    const baseDesc = payload.description?.trim() || null
+    const cleanDesc =
+      !categoryExact && originalCategory && !baseDesc?.includes(originalCategory)
+        ? [baseDesc, `Original category: ${originalCategory}`].filter(Boolean).join(' | ')
+        : baseDesc
+
     // 2. Insert product and cost atomically in a single PostgreSQL transaction
     const { data: rpcRes, error: rpcErr } = await supabase.rpc('create_product_with_cost', {
       p_business_id: businessId,
       p_sku: payload.sku,
       p_name: payload.name,
-      p_category: payload.category,
+      p_category: cleanCategory,
       p_base_price_inr: payload.base_price_inr,
       p_cost_inr: payload.cost_inr,
       p_current_stock: payload.current_stock,
       p_reorder_level: payload.reorder_level,
       p_lead_time_days: payload.lead_time_days || 7,
-      p_description: payload.description?.trim() || null,
+      p_description: cleanDesc,
       p_supplier_name: payload.supplier_name?.trim() || null,
     })
 
@@ -153,6 +163,8 @@ export async function createProductAction(
     }
 
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
     return { success: true, productId: rpcRes.product_id }
   } catch (err: any) {
     return { success: false, error: err.message || 'Product creation failed.' }
@@ -183,19 +195,28 @@ export async function updateProductAction(
     await requireBusinessRole(businessId, ['owner', 'admin', 'staff'])
     const supabase = await createClient()
 
+    // Normalize category and preserve original category in description if mapped to Other
+    const { category: cleanCategory, exact: categoryExact } = normalizeProductCategory(payload.category)
+    const originalCategory = typeof payload.category === 'string' ? payload.category.trim() : ''
+    const baseDesc = payload.description?.trim() || null
+    const cleanDesc =
+      !categoryExact && originalCategory && !baseDesc?.includes(originalCategory)
+        ? [baseDesc, `Original category: ${originalCategory}`].filter(Boolean).join(' | ')
+        : baseDesc
+
     // Update product and cost atomically in a single PostgreSQL transaction
     const { data: rpcRes, error: rpcErr } = await supabase.rpc('update_product_with_cost', {
       p_business_id: businessId,
       p_product_id: productId,
       p_sku: payload.sku,
       p_name: payload.name,
-      p_category: payload.category,
+      p_category: cleanCategory,
       p_base_price_inr: payload.base_price_inr,
       p_cost_inr: typeof payload.cost_inr === 'number' ? payload.cost_inr : null,
       p_current_stock: payload.current_stock,
       p_reorder_level: payload.reorder_level,
       p_lead_time_days: payload.lead_time_days || 7,
-      p_description: payload.description?.trim() || null,
+      p_description: cleanDesc,
       p_supplier_name: payload.supplier_name?.trim() || null,
     })
 
@@ -204,6 +225,8 @@ export async function updateProductAction(
     }
 
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
     return { success: true }
   } catch (err: any) {
     return { success: false, error: err.message || 'Product update failed.' }
@@ -234,6 +257,8 @@ export async function deleteProductAction(
     }
 
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
     return { success: true }
   } catch (err: any) {
     return { success: false, error: err.message || 'Product deletion failed.' }
@@ -289,67 +314,141 @@ export async function importProductsCSVAction(
     await requireBusinessRole(businessId, ['owner', 'admin', 'staff'])
     const supabase = await createClient()
 
+    // Fetch existing products to support idempotent upserts and updates
+    const { data: existingProds } = await supabase
+      .from('products')
+      .select('id, sku')
+      .eq('business_id', businessId)
+
+    const existingSkuMap = new Map<string, string>()
+    if (existingProds) {
+      for (const ep of existingProds) {
+        existingSkuMap.set(normalizeSKU(ep.sku), ep.id)
+      }
+    }
+
     let importedCount = 0
     let failedCount = 0
     const errors: string[] = []
 
     for (let i = 0; i < rows.length; i++) {
-      const r = rows[i]
+      const r = rows[i] as any
       const rowNum = i + 1
 
-      if (!r.sku || !r.sku.trim()) {
+      const rawSku = r.sku || r.product_sku || r.item_sku || r.product_code || r.item_code || r.code || r.barcode
+      const cleanSKU = normalizeSKU(rawSku)
+      if (!cleanSKU) {
         failedCount++
         errors.push(`Row ${rowNum}: Missing product SKU.`)
         continue
       }
 
-      if (!r.name || !r.name.trim()) {
+      const rawName = r.name || r.product_name || r.item_name || r.title || r.product_title || r.product
+      const cleanName = typeof rawName === 'string' ? rawName.trim() : String(rawName || '').trim()
+      if (!cleanName) {
         failedCount++
-        errors.push(`Row ${rowNum}: Missing product name.`)
+        errors.push(`Row ${rowNum}: Missing product name for SKU "${cleanSKU}".`)
         continue
       }
 
-      const price = Number(r.base_price_inr)
-      if (isNaN(price) || price < 0) {
+      const rawPrice = r.base_price_inr ?? r.price ?? r.selling_price ?? r.unit_price ?? r.retail_price
+      const price = cleanNumber(rawPrice, -1)
+      if (price < 0) {
         failedCount++
-        errors.push(`Row ${rowNum}: Invalid selling price for SKU "${r.sku}".`)
+        errors.push(`Row ${rowNum}: Invalid selling price for SKU "${cleanSKU}".`)
         continue
       }
 
-      const cost = Number(r.cost_inr)
-      if (isNaN(cost) || cost < 0) {
+      const rawCost = r.cost_inr ?? r.cost ?? r.cost_price ?? r.unit_cost ?? r.purchase_price
+      const cost = cleanNumber(rawCost, 0)
+      if (cost < 0) {
         failedCount++
-        errors.push(`Row ${rowNum}: Invalid cost price for SKU "${r.sku}".`)
+        errors.push(`Row ${rowNum}: Invalid cost price for SKU "${cleanSKU}".`)
         continue
       }
 
-      const stock = Math.round(Number(r.current_stock) || 0)
-      const reorder = Math.round(Number(r.reorder_level) || 0)
-      const leadTime = Math.max(1, Math.round(Number(r.lead_time_days) || 7))
+      const rawStock = r.current_stock ?? r.stock ?? r.inventory ?? r.quantity ?? r.qty
+      const stock = cleanInteger(rawStock, 0)
 
-      const { data: rpcRes, error: rpcErr } = await supabase.rpc('create_product_with_cost', {
-        p_business_id: businessId,
-        p_sku: r.sku.trim().toUpperCase(),
-        p_name: r.name.trim(),
-        p_category: r.category?.trim() || 'General',
-        p_base_price_inr: Math.round(price * 100) / 100,
-        p_cost_inr: Math.round(cost * 100) / 100,
-        p_current_stock: Math.max(0, stock),
-        p_reorder_level: Math.max(0, reorder),
-        p_lead_time_days: leadTime,
-        p_description: r.description?.trim() || null,
-        p_supplier_name: r.supplier_name?.trim() || null,
-      })
+      const rawReorder = r.reorder_level ?? r.reorder_point ?? r.min_stock ?? r.threshold
+      const reorder = cleanInteger(rawReorder, 0)
 
-      if (rpcErr || !rpcRes?.success) {
-        failedCount++
-        errors.push(`Row ${rowNum} (${r.sku}): ${rpcErr?.message || 'Failed to create product.'}`)
+      const rawLead = r.lead_time_days ?? r.lead_time ?? r.leadtime ?? r.delivery_days
+      const leadTime = Math.max(1, cleanInteger(rawLead, 7))
+
+      const rawCategory = r.category ?? r.product_category ?? r.type ?? 'General'
+      const { category: cleanCategory, exact: categoryExact } = normalizeProductCategory(rawCategory)
+      const originalCategory = typeof rawCategory === 'string' ? rawCategory.trim() : ''
+
+      const rawDesc = r.description ?? r.desc ?? null
+      const baseDesc = typeof rawDesc === 'string' && rawDesc.trim() ? rawDesc.trim() : null
+      // Keep the customer's original category label when it had to be mapped to a supported one
+      const cleanDesc =
+        !categoryExact && originalCategory && !baseDesc?.includes(originalCategory)
+          ? [baseDesc, `Original category: ${originalCategory}`].filter(Boolean).join(' | ')
+          : baseDesc
+
+      const rawSupplier = r.supplier_name ?? r.supplier ?? r.vendor ?? null
+      const cleanSupplier = typeof rawSupplier === 'string' && rawSupplier.trim() ? rawSupplier.trim() : null
+
+      const existingProductId = existingSkuMap.get(cleanSKU)
+
+      if (existingProductId) {
+        // Update existing product with cost
+        const { error: updErr } = await supabase.rpc('update_product_with_cost', {
+          p_business_id: businessId,
+          p_product_id: existingProductId,
+          p_sku: cleanSKU,
+          p_name: cleanName,
+          p_category: cleanCategory,
+          p_base_price_inr: Math.round(price * 100) / 100,
+          p_cost_inr: Math.round(cost * 100) / 100,
+          p_current_stock: Math.max(0, stock),
+          p_reorder_level: Math.max(0, reorder),
+          p_lead_time_days: leadTime,
+          p_description: cleanDesc,
+          p_supplier_name: cleanSupplier,
+        })
+
+        if (updErr) {
+          failedCount++
+          errors.push(`Row ${rowNum} (${cleanSKU}): ${updErr.message || 'Failed to update product.'}`)
+        } else {
+          importedCount++
+        }
       } else {
-        importedCount++
+        // Create new product with cost
+        const { data: rpcRes, error: rpcErr } = await supabase.rpc('create_product_with_cost', {
+          p_business_id: businessId,
+          p_sku: cleanSKU,
+          p_name: cleanName,
+          p_category: cleanCategory,
+          p_base_price_inr: Math.round(price * 100) / 100,
+          p_cost_inr: Math.round(cost * 100) / 100,
+          p_current_stock: Math.max(0, stock),
+          p_reorder_level: Math.max(0, reorder),
+          p_lead_time_days: leadTime,
+          p_description: cleanDesc,
+          p_supplier_name: cleanSupplier,
+        })
+
+        if (rpcErr || !rpcRes?.success) {
+          failedCount++
+          errors.push(`Row ${rowNum} (${cleanSKU}): ${rpcErr?.message || 'Failed to create product.'}`)
+        } else {
+          importedCount++
+          if (rpcRes.product_id) {
+            existingSkuMap.set(cleanSKU, rpcRes.product_id)
+          }
+        }
       }
     }
 
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
+    revalidatePath('/dashboard/inventory')
+    revalidatePath('/dashboard/sales')
     return {
       success: importedCount > 0,
       importedCount,
@@ -444,33 +543,47 @@ export async function getBusinessSales(
     // Sales contain financial fields; Viewers must not access this endpoint.
     await requireBusinessRole(businessId, ['owner', 'admin', 'staff'])
     const supabase = await createClient()
-    let query = supabase
-      .from('business_sales_view')
-      .select('*')
-      .eq('business_id', businessId)
-      .order('sale_date', { ascending: false })
-      .order('created_at', { ascending: false })
+    const buildQuery = () => {
+      let query = supabase
+        .from('business_sales_view')
+        .select('*')
+        .eq('business_id', businessId)
+        .order('sale_date', { ascending: false })
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: false })
 
-    if (options?.productId) {
-      query = query.eq('product_id', options.productId)
+      if (options?.productId) {
+        query = query.eq('product_id', options.productId)
+      }
+      if (options?.startDate) {
+        query = query.gte('sale_date', options.startDate)
+      }
+      if (options?.endDate) {
+        query = query.lte('sale_date', options.endDate)
+      }
+      return query
     }
-    if (options?.startDate) {
-      query = query.gte('sale_date', options.startDate)
-    }
-    if (options?.endDate) {
-      query = query.lte('sale_date', options.endDate)
-    }
+
     if (options?.limit) {
-      query = query.limit(options.limit)
+      const { data, error } = await buildQuery().limit(options.limit)
+      if (error) return { success: false, sales: [], error: error.message }
+      return { success: true, sales: (data as DbSale[]) || [] }
     }
 
-    const { data, error } = await query
-
-    if (error) {
-      return { success: false, sales: [], error: error.message }
+    // PostgREST caps a single response at max_rows (1000). Page through the full range so older
+    // days are never silently dropped (which previously blanked most of the 30-day chart).
+    const PAGE = 1000
+    const HARD_CAP = 20000
+    const all: DbSale[] = []
+    for (let from = 0; from < HARD_CAP; from += PAGE) {
+      const { data, error } = await buildQuery().range(from, from + PAGE - 1)
+      if (error) return { success: false, sales: [], error: error.message }
+      const batch = (data as DbSale[]) || []
+      all.push(...batch)
+      if (batch.length < PAGE) break
     }
 
-    return { success: true, sales: (data as DbSale[]) || [] }
+    return { success: true, sales: all }
   } catch (err: any) {
     return { success: false, sales: [], error: err.message }
   }
@@ -544,6 +657,8 @@ export async function recordSaleAction(
     }
 
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
     return { success: true, saleId: rpcRes.sale_id }
   } catch (err: any) {
     return { success: false, error: err.message || 'Recording sale failed.' }
@@ -571,7 +686,9 @@ export async function importSalesCSVAction(
   success: boolean
   importedCount: number
   failedCount: number
+  skippedDuplicatesCount?: number
   errors: string[]
+  duplicate?: boolean
 }> {
   try {
     const MAX_SERVER_CSV_ROWS = 5000
@@ -614,7 +731,7 @@ export async function importSalesCSVAction(
     const skuMap = new Map<string, any>()
     const nameMap = new Map<string, any>()
     for (const p of products) {
-      skuMap.set(p.sku.toUpperCase().trim(), p)
+      skuMap.set(normalizeSKU(p.sku), p)
       nameMap.set(p.name.toLowerCase().trim(), p)
     }
 
@@ -624,21 +741,37 @@ export async function importSalesCSVAction(
 
     rows.forEach((row, index) => {
       const rowNum = index + 1
-      const identifier = String(row.skuOrName || '').trim()
-      if (!identifier) {
+      const rawIdentifier = String(row.skuOrName || (row as any).sku || (row as any).product || '').trim()
+      if (!rawIdentifier) {
         errors.push(`Row ${rowNum}: Missing product SKU or Name.`)
         return
       }
 
+      const normSKU = normalizeSKU(rawIdentifier)
       const matchedProd =
-        skuMap.get(identifier.toUpperCase()) || nameMap.get(identifier.toLowerCase())
+        skuMap.get(normSKU) || nameMap.get(rawIdentifier.toLowerCase())
       if (!matchedProd) {
-        errors.push(`Row ${rowNum}: '${identifier}' does not match any registered product SKU or Name.`)
+        errors.push(`Row ${rowNum}: '${rawIdentifier}' does not match any registered product SKU or Name.`)
         return
       }
 
+      // Pre-clean inputs using robust cleaners
+      const cleanedSaleDate = cleanDate(row.saleDate) || row.saleDate
+      const cleanedQty = typeof row.quantity === 'number' ? row.quantity : cleanInteger(row.quantity, 0)
+      const cleanedUnitPrice =
+        row.unitPriceINR !== undefined && row.unitPriceINR !== null && String(row.unitPriceINR).trim() !== ''
+          ? cleanNumber(row.unitPriceINR)
+          : undefined
+
+      const rowToValidate = {
+        ...row,
+        saleDate: cleanedSaleDate,
+        quantity: cleanedQty,
+        unitPriceINR: cleanedUnitPrice,
+      }
+
       // Strict validation of quantity, date, and price
-      const valRes = validateCSVRowInput(row, rowNum)
+      const valRes = validateCSVRowInput(rowToValidate, rowNum)
       if (!valRes.valid) {
         errors.push(valRes.error!)
         return
@@ -651,8 +784,7 @@ export async function importSalesCSVAction(
           ? valRes.unitPriceINR
           : Number(matchedProd.base_price_inr) || 0
 
-      const validChannels = ['In-Store', 'Online', 'Wholesale', 'Other']
-      const channel = validChannels.includes(row.channel || '') ? row.channel : 'In-Store'
+      const channel = normalizeSalesChannel(row.channel)
 
       validInserts.push({
         business_id: businessId,
@@ -675,6 +807,50 @@ export async function importSalesCSVAction(
       return { success: false, importedCount: 0, failedCount: rows.length, errors }
     }
 
+    // Duplicate protection: skip rows that already exist EXACTLY (same product/date/qty/price/channel/notes),
+    // honouring multiplicity, so re-uploading the same file never doubles revenue or stock deductions.
+    const rowKey = (v: any) =>
+      [v.product_id, v.sale_date, Number(v.quantity), Number(v.unit_price_inr).toFixed(2), v.channel, v.notes || ''].join('|')
+    const dates = validInserts.map((v) => v.sale_date as string).sort()
+    const { data: existingSales } = await supabase
+      .from('sales')
+      .select('product_id, sale_date, quantity, unit_price_inr, channel, notes')
+      .eq('business_id', businessId)
+      .in('product_id', Array.from(new Set(validInserts.map((v) => v.product_id))))
+      .gte('sale_date', dates[0])
+      .lte('sale_date', dates[dates.length - 1])
+      .limit(20000)
+    const existingCounts = new Map<string, number>()
+    for (const s of existingSales || []) {
+      const k = rowKey({ ...s, sale_date: String(s.sale_date).split('T')[0] })
+      existingCounts.set(k, (existingCounts.get(k) || 0) + 1)
+    }
+    const toInsert: any[] = []
+    let duplicateCount = 0
+    for (const v of validInserts) {
+      const k = rowKey(v)
+      const left = existingCounts.get(k) || 0
+      if (left > 0) {
+        existingCounts.set(k, left - 1)
+        duplicateCount++
+      } else {
+        toInsert.push(v)
+      }
+    }
+    if (duplicateCount > 0) {
+      errors.push(`${duplicateCount} row(s) were skipped because identical sales already exist (duplicate import prevented).`)
+    }
+    if (toInsert.length === 0) {
+      return { success: false, importedCount: 0, failedCount: rows.length, duplicate: true, errors }
+    }
+    validInserts.length = 0
+    validInserts.push(...toInsert)
+    // Deductions must only cover rows actually inserted
+    stockDeductions.clear()
+    if (deductStock) {
+      for (const v of validInserts) stockDeductions.set(v.product_id, (stockDeductions.get(v.product_id) || 0) + v.quantity)
+    }
+
     // Execute atomic batch import and stock deduction inside a single PostgreSQL transaction with idempotency
     const { data: importRes, error: importErr } = await supabase.rpc('import_sales_batch', {
       p_business_id: businessId,
@@ -692,11 +868,24 @@ export async function importSalesCSVAction(
       }
     }
 
+    if ((importRes as any)?.idempotent_replay) {
+      return {
+        success: false,
+        importedCount: 0,
+        failedCount: rows.length,
+        duplicate: true,
+        errors: [...errors, 'This import batch was already processed. Nothing was added.'],
+      }
+    }
+
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
     return {
       success: true,
       importedCount: validInserts.length,
       failedCount: rows.length - validInserts.length,
+      skippedDuplicatesCount: duplicateCount,
       errors,
     }
   } catch (err: any) {
@@ -732,6 +921,8 @@ export async function deleteSaleAction(
     }
 
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
     return { success: true }
   } catch (err: any) {
     return { success: false, error: err.message || 'Sale deletion failed.' }
@@ -740,10 +931,11 @@ export async function deleteSaleAction(
 
 /**
  * Seed realistic baseline sales transactions for the business's registered products.
- * Generates 14 days of realistic daily sales history for quick testing and demonstration.
+ * Generates 30 days of realistic daily sales history for quick testing and demonstration.
  */
 export async function seedDemoSalesAction(
-  businessId: string
+  businessId: string,
+  clientToday?: string
 ): Promise<{ success: boolean; seededCount?: number; error?: string }> {
   try {
     const { user } = await requireBusinessRole(businessId, ['owner', 'admin', 'staff'])
@@ -758,17 +950,34 @@ export async function seedDemoSalesAction(
       return { success: false, error: 'No products registered in this business yet. Please add products first.' }
     }
 
-    const today = new Date()
+    // Anchor on the caller's local calendar day (validated, within +/-2 days of server time) so the
+    // seeded window lines up exactly with the 30-day chart, regardless of server timezone.
+    let today = new Date()
+    if (typeof clientToday === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(clientToday)) {
+      const parsed = new Date(`${clientToday}T12:00:00Z`)
+      if (!isNaN(parsed.getTime()) && Math.abs(parsed.getTime() - Date.now()) < 2 * 86400000) today = parsed
+    }
     const salesToInsert: any[] = []
+
+    // Skip product/date pairs already seeded so re-seeding fills gaps instead of duplicating
+    const { data: seededRows } = await supabase
+      .from('sales')
+      .select('product_id, sale_date')
+      .eq('business_id', businessId)
+      .eq('notes', 'Baseline seed transaction')
+    const existingSeeded = new Set<string>(
+      (seededRows || []).map((r: any) => `${r.product_id}|${String(r.sale_date).split('T')[0]}`)
+    )
 
     for (const prod of products) {
       const baseDaily = Math.max(2, Math.round((Number(prod.reorder_level) || 20) / 7))
       const price = Number(prod.base_price_inr) || 100
 
-      for (let dayOffset = 14; dayOffset >= 1; dayOffset--) {
-        const d = new Date(today)
-        d.setDate(today.getDate() - dayOffset)
+      // Cover the full 30-day chart window (D-29 .. today), matching OverviewRedesign
+      for (let dayOffset = 29; dayOffset >= 0; dayOffset--) {
+        const d = new Date(today.getTime() - dayOffset * 24 * 60 * 60 * 1000)
         const dateStr = d.toISOString().split('T')[0]
+        if (existingSeeded.has(`${prod.id}|${dateStr}`)) continue
         const dow = d.getDay()
         const dowFactor = dow === 0 || dow === 6 || dow === 5 ? 1.35 : 1.0
         const variation = 0.85 + ((dayOffset * 3 + prod.name.length) % 4) * 0.1
@@ -795,6 +1004,8 @@ export async function seedDemoSalesAction(
     }
 
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
     return { success: true, seededCount: salesToInsert.length }
   } catch (err: any) {
     return { success: false, error: err.message || 'Seeding sales failed.' }
@@ -1051,6 +1262,8 @@ export async function createPurchaseOrderAction(
       .eq('purchase_order_id', poId)
 
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
     return {
       success: true,
       purchaseOrder: (createdPO || {
@@ -1097,6 +1310,8 @@ export async function confirmPurchaseOrderAction(
     }
 
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
     return { success: true }
   } catch (err: any) {
     return { success: false, error: err.message || 'Confirming purchase order failed.' }
@@ -1128,6 +1343,8 @@ export async function cancelPurchaseOrderAction(
     }
 
     revalidatePath('/dashboard')
+    revalidatePath('/dashboard/sales')
+    revalidatePath('/dashboard/inventory')
     return { success: true }
   } catch (err: any) {
     return { success: false, error: err.message || 'Cancelling purchase order failed.' }

@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { createClient, getAuthCallbackUrl } from '../../utils/supabase/client'
@@ -24,6 +24,13 @@ export default function SignupPage() {
   const [confirmError, setConfirmError] = useState('')
   const [success, setSuccess] = useState(false)
   const [submittedEmail, setSubmittedEmail] = useState('')
+  const [isLocalDev, setIsLocalDev] = useState(false)
+
+  useEffect(() => {
+    if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined' && (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')) {
+      setIsLocalDev(true)
+    }
+  }, [])
 
   // Password complexity rules
   const passwordCriteria = [
@@ -94,6 +101,7 @@ export default function SignupPage() {
 
   const handleSignup = async (e: React.FormEvent) => {
     e.preventDefault()
+    console.log('[SIGNUP] handleSignup called with:', { fullName, email, passwordLen: password.length, confirmPasswordLen: confirmPassword.length })
     setErrorMsg('')
     setFullNameError('')
     setEmailError('')
@@ -102,6 +110,7 @@ export default function SignupPage() {
 
     const cleanName = fullName.trim()
     if (!cleanName) {
+      console.log('[SIGNUP] validation error: cleanName is empty')
       setFullNameError('Full name is required.')
       return
     }
@@ -130,6 +139,7 @@ export default function SignupPage() {
     setLoading(true)
 
     try {
+      console.log('[SIGNUP] calling supabase.auth.signUp...', cleanEmail)
       const supabase = createClient()
       const { data, error } = await supabase.auth.signUp({
         email: cleanEmail,
@@ -141,9 +151,29 @@ export default function SignupPage() {
           emailRedirectTo: getAuthCallbackUrl(),
         },
       })
+      console.log('[SIGNUP] signUp completed:', { user: data?.user?.id, identities: data?.user?.identities?.length, error })
 
       if (error) {
-        setErrorMsg(error.message)
+        if (
+          error.message.toLowerCase().includes('already registered') ||
+          error.message.toLowerCase().includes('already exists') ||
+          (error as any).status === 422
+        ) {
+          const duplicateMsg = 'An account with this email already exists. Please sign in or reset your password.'
+          setEmailError(duplicateMsg)
+          setErrorMsg(duplicateMsg)
+        } else {
+          setErrorMsg(error.message)
+        }
+        setLoading(false)
+        return
+      }
+
+      // Supabase GoTrue returns empty identities array when user already exists (enumeration prevention)
+      if (data?.user && (!data.user.identities || data.user.identities.length === 0)) {
+        const duplicateMsg = 'An account with this email already exists. Please sign in or reset your password.'
+        setEmailError(duplicateMsg)
+        setErrorMsg(duplicateMsg)
         setLoading(false)
         return
       }
@@ -154,7 +184,19 @@ export default function SignupPage() {
       // New users must not be redirected directly to onboarding before confirming their email
       setSuccess(true)
     } catch (err: any) {
-      setErrorMsg(err.message || 'An unexpected error occurred.')
+      console.error('[SIGNUP] caught exception:', err)
+      if (
+        err.message?.toLowerCase().includes('already registered') ||
+        err.message?.toLowerCase().includes('already exists')
+      ) {
+        const duplicateMsg = 'An account with this email already exists. Please sign in or reset your password.'
+        setEmailError(duplicateMsg)
+        setErrorMsg(duplicateMsg)
+      } else if (err.message?.includes('Failed to fetch') || err.message?.includes('NetworkError')) {
+        setErrorMsg('Unable to connect to local authentication server (127.0.0.1:54321). Please ensure local Supabase services are running.')
+      } else {
+        setErrorMsg(err.message || 'An unexpected error occurred.')
+      }
     } finally {
       setLoading(false)
     }
@@ -189,17 +231,19 @@ export default function SignupPage() {
               We&apos;ve sent a verification link to <strong className="text-white">{submittedEmail || email}</strong>.
               Please check your inbox and click the confirmation link to activate your account.
             </p>
-            <div className="p-3 rounded-xl bg-[#101418] border border-[#222933] text-xs text-[#10B981]">
-              Local Development: View incoming mail in{' '}
-              <a
-                href="http://127.0.0.1:54324"
-                target="_blank"
-                rel="noreferrer"
-                className="underline font-semibold text-white hover:text-[#34D399]"
-              >
-                Mailpit (Port 54324)
-              </a>
-            </div>
+            {isLocalDev && (
+              <div className="p-3 rounded-xl bg-[#101418] border border-[#222933] text-xs text-[#10B981]">
+                Local Development: View incoming mail in{' '}
+                <a
+                  href="http://127.0.0.1:54324"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline font-semibold text-white hover:text-[#34D399]"
+                >
+                  Mailpit (Port 54324)
+                </a>
+              </div>
+            )}
             <div className="pt-2">
               <Link
                 href="/login"

@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef, useEffect } from "react";
 import { ActiveCurrency, CURRENCY_SYMBOLS } from "@/lib/currency";
 import { ANIMATION_TIMINGS } from "@/lib/animation-constants";
 import { BusinessKPIs, DbSale } from "../actions";
 import { MemberRole } from "@/lib/auth";
+import { localDateKey, localDaysAgo } from "@/lib/dates";
 
 export interface SKUItemProp {
   id: string;
@@ -78,6 +79,53 @@ export default function OverviewRedesign({
   const [showBenchmarkCohort, setShowBenchmarkCohort] = useState(false);
   // Hovered bar state for interactive chart tooltip
   const [hoveredDay, setHoveredDay] = useState<HistoricalSalesItem | null>(null);
+
+  // Scroll-triggered section visibility tracking (IntersectionObserver)
+  // Hero header, top KPIs, and primary chart start automatically on page load
+  const [revealedSections, setRevealedSections] = useState<Record<string, boolean>>({
+    header: true,
+    kpis: true,
+    chart: true,
+    products: false,
+    cohort: false,
+  });
+
+  const chartRef = useRef<HTMLDivElement>(null);
+  const productsRef = useRef<HTMLDivElement>(null);
+  const cohortRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !("IntersectionObserver" in window)) {
+      setRevealedSections({ header: true, kpis: true, chart: true, products: true, cohort: true });
+      return;
+    }
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setRevealedSections({ header: true, kpis: true, chart: true, products: true, cohort: true });
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            const section = entry.target.getAttribute("data-section");
+            if (section) {
+              setRevealedSections((prev) => (prev[section] ? prev : { ...prev, [section]: true }));
+              observer.unobserve(entry.target);
+            }
+          }
+        });
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -30px 0px" }
+    );
+
+    if (chartRef.current) observer.observe(chartRef.current);
+    if (productsRef.current) observer.observe(productsRef.current);
+    if (cohortRef.current) observer.observe(cohortRef.current);
+
+    return () => observer.disconnect();
+  }, []);
 
   // ---------------------------------------------------------------------------
   // 1. DYNAMIC TENANT METRICS COMPUTATION (LIVE FROM SUPABASE)
@@ -156,8 +204,8 @@ export default function OverviewRedesign({
     }
 
     for (let i = 29; i >= 0; i--) {
-      const d = new Date(now.getTime() - i * 24 * 60 * 60 * 1000);
-      const dStr = d.toISOString().split("T")[0];
+      const d = localDaysAgo(i, now);
+      const dStr = localDateKey(d);
       const daySales = salesByDate.get(dStr) || 0;
       days.push({
         day: `D-${i}`,
@@ -205,7 +253,7 @@ export default function OverviewRedesign({
       >
         <div>
           <div className="flex items-center gap-2 flex-wrap mb-1.5">
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30 tracking-wide uppercase">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#10B981]/10 text-[#34D399] border border-[#10B981]/30 tracking-wide uppercase">
               Live Business
             </span>
             <span className="text-[#64748B]">•</span>
@@ -213,7 +261,7 @@ export default function OverviewRedesign({
               {businessName || "RetailIQ Store"}
             </span>
             <span className="text-[#64748B]">•</span>
-            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold text-[#A78BFA] bg-[#059669]/10 border border-[#059669]/30">
+            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold text-[#34D399] bg-[#10B981]/10 border border-[#10B981]/30">
               Welcome, {displayName}!
             </span>
           </div>
@@ -231,7 +279,7 @@ export default function OverviewRedesign({
           {role !== "viewer" && (
             <button
               onClick={() => onNavigateToTab("sales")}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 shadow-sm transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-bold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:from-[#059669] hover:to-[#14B8A6] shadow-sm shadow-[#10B981]/20 transition-all cursor-pointer"
             >
               <svg className="w-3.5 h-3.5 fill-none stroke-current stroke-2" viewBox="0 0 24 24">
                 <path d="M12 4v16m8-8H4" />
@@ -257,11 +305,10 @@ export default function OverviewRedesign({
               <button
                 key={c}
                 onClick={() => setCurrency(c)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                  currency === c
-                    ? "bg-[#10B981] text-white shadow-sm"
-                    : "text-[#94A3B8] hover:text-white"
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${currency === c
+                  ? "bg-gradient-to-r from-[#10B981] to-[#059669] text-white shadow-sm"
+                  : "text-[#94A3B8] hover:text-white"
+                  }`}
               >
                 {c} ({CURRENCY_SYMBOLS[c]})
               </button>
@@ -284,7 +331,7 @@ export default function OverviewRedesign({
               <span className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">
                 1. Sales Revenue
               </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#10B981]/10 text-[#34D399] border border-[#10B981]/30">
                 [LIVE LEDGER]
               </span>
             </div>
@@ -312,7 +359,7 @@ export default function OverviewRedesign({
               <span className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">
                 2. Total Units Sold
               </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#10B981]/10 text-[#34D399] border border-[#10B981]/30">
                 [LIVE LEDGER]
               </span>
             </div>
@@ -337,7 +384,7 @@ export default function OverviewRedesign({
               <span className="text-[11px] font-bold text-[#94A3B8] uppercase tracking-wider">
                 3. Inventory Valuation
               </span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#10B981]/10 text-[#10B981] border border-[#10B981]/30">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#10B981]/10 text-[#34D399] border border-[#10B981]/30">
                 [ON-HAND]
               </span>
             </div>
@@ -367,11 +414,10 @@ export default function OverviewRedesign({
                 4. Replenishment Alert
               </span>
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                  reorderAlertsCount > 0
-                    ? "bg-[#FBBF24]/10 text-[#FBBF24] border border-[#FBBF24]/30"
-                    : "bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30"
-                }`}
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${reorderAlertsCount > 0
+                  ? "bg-[#FBBF24]/10 text-[#FBBF24] border border-[#FBBF24]/30"
+                  : "bg-[#10B981]/10 text-[#34D399] border border-[#10B981]/30"
+                  }`}
               >
                 {reorderAlertsCount > 0 ? "[ACTION NEEDED]" : "[OPTIMAL]"}
               </span>
@@ -390,7 +436,7 @@ export default function OverviewRedesign({
               </>
             ) : (
               <>
-                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30">
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#10B981]/10 text-[#34D399] border border-[#10B981]/30">
                   Healthy
                 </span>
                 <span className="text-[#94A3B8]">All stock buffers optimal</span>
@@ -402,10 +448,13 @@ export default function OverviewRedesign({
 
       {/* ----------------------------------------------------------------- */}
       {/* C. HISTORICAL SALES CHART — VERTICAL BAR CHART (FULL-WIDTH)       */}
+      {/* Hero Graph: Starts automatically on load, observed for viewport    */}
       {/* ----------------------------------------------------------------- */}
       <div
-        className="soft-rise-card glass-card p-5 sm:p-6 rounded-2xl border border-[#222933]"
-        style={{ animationDelay: `${4 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
+        ref={chartRef}
+        data-section="chart"
+        className={`glass-card p-5 sm:p-6 rounded-2xl border border-[#222933] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${revealedSections.chart ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+          }`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
           <div>
@@ -414,11 +463,10 @@ export default function OverviewRedesign({
                 30-Day Sales & Velocity Trend
               </h2>
               <span
-                className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
-                  chartMode === "actuals"
-                    ? "bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30"
-                    : "bg-[#059669]/15 text-[#A78BFA] border border-[#059669]/30"
-                }`}
+                className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${chartMode === "actuals"
+                  ? "bg-[#10B981]/10 text-[#34D399] border border-[#10B981]/30"
+                  : "bg-[#059669]/15 text-[#34D399] border border-[#059669]/30"
+                  }`}
               >
                 {chartMode === "actuals" ? "Store Actuals" : "Rossmann Holdout Benchmark"}
               </span>
@@ -436,21 +484,19 @@ export default function OverviewRedesign({
             <div className="flex items-center p-0.5 bg-[#101418] rounded-xl border border-[#222933]">
               <button
                 onClick={() => setChartMode("actuals")}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  chartMode === "actuals"
-                    ? "bg-[#10B981] text-white shadow-xs"
-                    : "text-[#94A3B8] hover:text-white"
-                }`}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${chartMode === "actuals"
+                  ? "bg-[#10B981] text-white shadow-xs"
+                  : "text-[#94A3B8] hover:text-white"
+                  }`}
               >
                 Store Actuals
               </button>
               <button
                 onClick={() => setChartMode("benchmark")}
-                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${
-                  chartMode === "benchmark"
-                    ? "bg-[#059669] text-white shadow-xs"
-                    : "text-[#94A3B8] hover:text-white"
-                }`}
+                className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all cursor-pointer ${chartMode === "benchmark"
+                  ? "bg-[#059669] text-white shadow-xs"
+                  : "text-[#94A3B8] hover:text-white"
+                  }`}
               >
                 Benchmark Reference
               </button>
@@ -468,7 +514,7 @@ export default function OverviewRedesign({
 
             <div className="flex items-center gap-3 text-xs text-[#94A3B8]">
               <span className="flex items-center gap-1.5">
-                <span className="w-3 h-3 rounded-xs bg-gradient-to-r from-[#10B981] to-[#059669]" />
+                <span className="w-3 h-3 rounded-xs bg-gradient-to-r from-[#34D399] to-[#059669]" />
                 Daily Sales
               </span>
               {showMovingAverage && (
@@ -495,13 +541,13 @@ export default function OverviewRedesign({
             <div className="flex items-center gap-3 mt-4">
               <button
                 onClick={() => onNavigateToTab("sales")}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#10B981] hover:bg-[#3B66DE] transition-all cursor-pointer shadow-sm"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-bold text-white bg-[#10B981] hover:bg-[#059669] transition-all cursor-pointer shadow-sm"
               >
                 Go to Sales Tab
               </button>
               <button
                 onClick={() => setChartMode("benchmark")}
-                className="px-3.5 py-1.5 rounded-xl text-xs font-medium text-[#A78BFA] bg-[#059669]/15 hover:bg-[#059669]/25 border border-[#059669]/30 transition-all cursor-pointer"
+                className="px-3.5 py-1.5 rounded-xl text-xs font-medium text-[#34D399] bg-[#10B981]/15 hover:bg-[#10B981]/25 border border-[#10B981]/30 transition-all cursor-pointer"
               >
                 Preview Benchmark Curve
               </button>
@@ -563,7 +609,7 @@ export default function OverviewRedesign({
                           height={barHeight}
                           rx="3.5"
                           ry="3.5"
-                          fill="url(#indigoBarGradient)"
+                          fill="url(#verdantBarGradient)"
                           className="soft-rise-bar transition-opacity duration-150 group-hover:opacity-85"
                           style={{
                             animationDelay: `${idx * ANIMATION_TIMINGS.barStaggerMs}ms`,
@@ -595,8 +641,8 @@ export default function OverviewRedesign({
 
                 {/* Gradients */}
                 <defs>
-                  <linearGradient id="indigoBarGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#10B981" />
+                  <linearGradient id="verdantBarGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#34D399" />
                     <stop offset="100%" stopColor="#059669" />
                   </linearGradient>
                 </defs>
@@ -620,11 +666,10 @@ export default function OverviewRedesign({
                 <div className="flex items-center justify-between gap-4 mb-1">
                   <span className="font-bold text-white">{hoveredDay.date}</span>
                   <span
-                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                      hoveredDay.salesINR === 0
-                        ? "bg-[#14181D] text-[#94A3B8]"
-                        : "bg-[#10B981]/20 text-[#10B981]"
-                    }`}
+                    className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${hoveredDay.salesINR === 0
+                      ? "bg-[#14181D] text-[#94A3B8]"
+                      : "bg-[#10B981]/20 text-[#34D399]"
+                      }`}
                   >
                     {hoveredDay.salesINR === 0 ? "No Sales" : "Sales Recorded"}
                   </span>
@@ -646,10 +691,13 @@ export default function OverviewRedesign({
 
       {/* ----------------------------------------------------------------- */}
       {/* D. TOP SELLING PRODUCTS BY REVENUE (BOUND TO LIVE TENANT SALES)   */}
+      {/* Scroll-triggered reveal                                           */}
       {/* ----------------------------------------------------------------- */}
       <div
-        className="soft-rise-card glass-card p-5 sm:p-6 rounded-2xl border border-[#222933]"
-        style={{ animationDelay: `${5 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
+        ref={productsRef}
+        data-section="products"
+        className={`glass-card p-5 sm:p-6 rounded-2xl border border-[#222933] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${revealedSections.products ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+          }`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-5">
           <div>
@@ -657,7 +705,7 @@ export default function OverviewRedesign({
               <h2 className="text-base sm:text-lg font-bold text-white">
                 Top Selling Products by Revenue
               </h2>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#34D399]/10 text-[#34D399] border border-[#34D399]/30">
+              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-[#10B981]/10 text-[#34D399] border border-[#10B981]/30">
                 [LIVE CATALOG]
               </span>
             </div>
@@ -684,7 +732,7 @@ export default function OverviewRedesign({
             {role !== "viewer" && (
               <button
                 onClick={() => onNavigateToTab("sales")}
-                className="mt-4 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#10B981] text-white hover:bg-[#3B66DE] transition-all cursor-pointer shadow-sm"
+                className="mt-4 px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#10B981] text-white hover:bg-[#059669] transition-all cursor-pointer shadow-sm"
               >
                 Go to Sales Tab
               </button>
@@ -695,28 +743,27 @@ export default function OverviewRedesign({
             {topProducts.map((p, idx) => {
               const isHighest = p.rank === 1;
               const barFillColor = isHighest
-                ? "bg-gradient-to-r from-[#10B981] to-[#059669]"
+                ? "bg-gradient-to-r from-[#10B981] to-[#34D399]"
                 : idx === 1
-                ? "bg-[#10B981]"
-                : idx === 2
-                ? "bg-[#6366F1]"
-                : idx === 3
-                ? "bg-[#818CF8]"
-                : "bg-[#94A3B8]";
+                  ? "bg-[#10B981]"
+                  : idx === 2
+                    ? "bg-[#059669]"
+                    : idx === 3
+                      ? "bg-[#047857]"
+                      : "bg-[#64748B]";
 
               return (
                 <div
                   key={p.name}
-                  className="p-3 sm:p-4 rounded-xl border border-[#222933] bg-[#101418]/60 hover:bg-[#14181D]/60 hover:border-[#10B981]/40 hover:shadow-xs transition-all space-y-2"
+                  className="p-3 sm:p-4 rounded-xl border border-[#222933] bg-[#14181D]/60 hover:bg-[#14181D] hover:border-[#10B981]/40 hover:shadow-xs transition-all space-y-2"
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 sm:gap-4 text-xs sm:text-sm">
                     <div className="flex items-center gap-3">
                       <span
-                        className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${
-                          isHighest
-                            ? "bg-gradient-to-r from-[#10B981] to-[#059669] text-white shadow-md shadow-[#10B981]/20"
-                            : "bg-[#14181D] text-[#94A3B8] border border-[#222933]"
-                        }`}
+                        className={`w-6 h-6 rounded-full flex items-center justify-center font-bold text-xs shrink-0 ${isHighest
+                          ? "bg-gradient-to-r from-[#10B981] to-[#059669] text-white shadow-md shadow-[#10B981]/20"
+                          : "bg-[#14181D] text-[#94A3B8] border border-[#222933]"
+                          }`}
                       >
                         {p.rank}
                       </span>
@@ -735,7 +782,7 @@ export default function OverviewRedesign({
                     </div>
                   </div>
 
-                  <div className="w-full h-2 rounded-full bg-[#14181D] overflow-hidden ml-0 sm:ml-9 sm:w-[calc(100%-2.25rem)]">
+                  <div className="w-full h-2 rounded-full bg-[#101418] overflow-hidden ml-0 sm:ml-9 sm:w-[calc(100%-2.25rem)]">
                     <div
                       className={`h-full rounded-full soft-rise-progress ${barFillColor}`}
                       style={
@@ -755,11 +802,13 @@ export default function OverviewRedesign({
 
       {/* ----------------------------------------------------------------- */}
       {/* E. INDUSTRY BENCHMARK REFERENCE SECTION (ROSSMANN HOLDOUT DATA)   */}
-      {/* Explicitly labeled and separated from live tenant data            */}
+      {/* Scroll-triggered reveal                                           */}
       {/* ----------------------------------------------------------------- */}
       <div
-        className="soft-rise-card glass-card p-5 sm:p-6 rounded-2xl border border-[#222933]"
-        style={{ animationDelay: `${6 * ANIMATION_TIMINGS.cardStaggerMs}ms` }}
+        ref={cohortRef}
+        data-section="cohort"
+        className={`glass-card p-5 sm:p-6 rounded-2xl border border-[#222933] transition-all duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] ${revealedSections.cohort ? "opacity-100 translate-y-0" : "opacity-0 translate-y-4"
+          }`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
           <div>
@@ -767,7 +816,7 @@ export default function OverviewRedesign({
               <h2 className="text-base sm:text-lg font-bold text-white">
                 Industry Benchmark Evaluation Reference
               </h2>
-              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#059669]/15 text-[#A78BFA] border border-[#059669]/30 uppercase tracking-wider">
+              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-[#10B981]/15 text-[#34D399] border border-[#10B981]/30 uppercase tracking-wider">
                 [BENCHMARK DATA — NOT LIVE STORE]
               </span>
             </div>
@@ -778,7 +827,7 @@ export default function OverviewRedesign({
 
           <button
             onClick={() => setShowBenchmarkCohort(!showBenchmarkCohort)}
-            className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#14181D] hover:bg-[#222933] text-white border border-[#222933] hover:border-[#059669]/50 transition-all cursor-pointer self-start sm:self-auto shrink-0"
+            className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-[#14181D] hover:bg-[#222933] text-white border border-[#222933] hover:border-[#10B981]/50 transition-all cursor-pointer self-start sm:self-auto shrink-0"
           >
             {showBenchmarkCohort ? "Hide Benchmark Cohort" : "View Benchmark Cohort (10 Stores)"}
           </button>
@@ -806,15 +855,15 @@ export default function OverviewRedesign({
                 </thead>
                 <tbody className="divide-y divide-[#222933]">
                   {cohortStores.map((s) => (
-                    <tr key={s.storeId} className="hover:bg-[#14181D]/40 transition-colors">
-                      <td className="px-4 py-3 font-mono font-bold text-[#A78BFA]">Store {s.storeId}</td>
+                    <tr key={s.storeId} className="hover:bg-[#14181D]/60 transition-colors">
+                      <td className="px-4 py-3 font-mono font-bold text-[#34D399]">Store {s.storeId}</td>
                       <td className="px-4 py-3 font-semibold text-white">{s.format}</td>
                       <td className="px-4 py-3 text-[#94A3B8]">{s.assortment}</td>
                       <td className="px-4 py-3 font-bold text-white">{formatMoney(s.avgDailySalesINR)}</td>
                       <td className="px-4 py-3 text-[#94A3B8]">{s.totalCustomers.toLocaleString()}</td>
                       <td className="px-4 py-3 text-[#94A3B8]">{s.daysOpen} Open Days</td>
                       <td className="px-4 py-3">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#059669]/10 text-[#A78BFA] border border-[#059669]/30">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#10B981]/10 text-[#34D399] border border-[#10B981]/30">
                           External Benchmark
                         </span>
                       </td>

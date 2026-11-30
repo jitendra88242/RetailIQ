@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
+import Link from "next/link";
 
 export type LoopStage = "understand" | "forecast" | "optimize";
 
@@ -230,13 +231,22 @@ export default function InteractiveReplenishmentLoop() {
                   />
                 ))}
               </div>
-              <button
-                type="button"
-                onClick={nextStage}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#10B981] hover:bg-[#059669] transition-all shadow-sm cursor-pointer"
-              >
-                Next Step →
-              </button>
+              {activeStage === "optimize" ? (
+                <Link
+                  href="/demo"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-gradient-to-r from-[#10B981] to-[#059669] hover:brightness-110 transition-all shadow-sm cursor-pointer"
+                >
+                  <span>Explore Interactive Dashboard →</span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={nextStage}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-semibold text-white bg-[#10B981] hover:bg-[#059669] transition-all shadow-sm cursor-pointer"
+                >
+                  Next Step →
+                </button>
+              )}
             </div>
           </div>
         </div>
