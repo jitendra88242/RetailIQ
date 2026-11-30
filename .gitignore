@@ -66,3 +66,9 @@ retailiq_migration_audit.txt
 *.backup.*
 *.bak
 
+
+# Next.js generated files
+.next/
+.next-verify/
+node_modules/
+out/

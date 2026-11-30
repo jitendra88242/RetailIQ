@@ -1,1 +1,0 @@
-globalThis.__RSC_MANIFEST=(globalThis.__RSC_MANIFEST||{});globalThis.__RSC_MANIFEST["/auth/resend/route"]={"moduleLoading":{"prefix":"/_next/"},"ssrModuleMapping":{},"edgeSSRModuleMapping":{},"clientModules":{},"entryCSSFiles":{"C:\\Users\\jbc87\\OneDrive\\Desktop\\RetailIQ\\website\\app\\auth\\resend\\route":[]},"rscModuleMapping":{},"edgeRscModuleMapping":{}};
